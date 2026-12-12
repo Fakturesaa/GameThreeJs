@@ -60,7 +60,7 @@ export async function setupMobil(
     const tombolNama = event.key.toLowerCase()
     tombol.add(tombolNama)
 
-    if (tombolNama.startsWith('arrow')) {
+    if (tombolNama.startsWith('arrow') || tombolNama === ' ') {
       event.preventDefault()
     }
   })
@@ -79,13 +79,16 @@ export async function setupMobil(
   let rotasiY = Math.PI / 2  // Mulai dengan rotasi π/2 agar menghadap ke depan jalur
   let rotasiYTarget = Math.PI / 2  // Target rotasi untuk smooth steering
   let kecepatan = 0
+  let inputBelok = 0
 
-  const kecepatanMaks = 35
-  const percepatan = 18
+  const kecepatanMaks = 25
+  const percepatan = 10
   const perlambatan = 24
+  const perlambatanRem = 40
   const kecepatanMundur = 10
   const kecepatanBelok = Math.PI * 1.5 // radian per detik
-  const smoothSteering = 8 // smoothness factor untuk steering interpolation
+  const responsBelok = 3
+  const pemulihanBelok = 5
 
   const kameraTarget = new THREE.Vector3()
   const posisiKamera = new THREE.Vector3()
@@ -97,25 +100,41 @@ export async function setupMobil(
       const mundur = tombol.has('s') || tombol.has('arrowdown')
       const kiri = tombol.has('a') || tombol.has('arrowleft')
       const kanan = tombol.has('d') || tombol.has('arrowright')
+      const remTangan = tombol.has(' ')
 
-      // Kontrol kecepatan: hanya W dan S
+      // W mempercepat; S mundur; melepas keduanya membuat mobil meluncur perlahan.
       if (maju) {
         kecepatan = Math.min(kecepatan + percepatan * delta, kecepatanMaks)
       } else if (mundur) {
-        kecepatan = Math.max(kecepatan - percepatan * delta, -kecepatanMundur)
+        if (kecepatan > 0) {
+          kecepatan = Math.max(kecepatan - percepatan * 1.5 * delta, 0)
+        } else {
+          kecepatan = Math.max(kecepatan - percepatan * delta, -kecepatanMundur)
+        }
       } else if (kecepatan > 0) {
         kecepatan = Math.max(kecepatan - perlambatan * delta, 0)
       } else if (kecepatan < 0) {
         kecepatan = Math.min(kecepatan + perlambatan * delta, 0)
       }
 
-      // Kontrol belok: A untuk kiri, D untuk kanan
-      // Gunakan target rotasi yang diinterpolasi untuk smooth steering
-      if (kiri) rotasiYTarget += kecepatanBelok * delta
-      if (kanan) rotasiYTarget -= kecepatanBelok * delta
+      if (remTangan) {
+        if (kecepatan > 0) {
+          kecepatan = Math.max(kecepatan - perlambatanRem * delta, 0)
+        } else if (kecepatan < 0) {
+          kecepatan = Math.min(kecepatan + perlambatanRem * delta, 0)
+        }
+      }
 
-      // Smooth interpolation dari rotasi saat ini ke target
-      rotasiY += (rotasiYTarget - rotasiY) * smoothSteering * delta
+      // Haluskan arah setir, lalu ubah rotasi secara bertahap.
+      const targetBelok = kiri ? 1 : kanan ? -1 : 0
+      const respons = targetBelok === 0 ? pemulihanBelok : responsBelok
+      inputBelok += (targetBelok - inputBelok) * (1 - Math.exp(-respons * delta))
+
+      if (Math.abs(kecepatan) > 0.1) {
+        rotasiYTarget += inputBelok * kecepatanBelok * (Math.abs(kecepatan) / kecepatanMaks) * delta
+      }
+
+      rotasiY += (rotasiYTarget - rotasiY) * (1 - Math.exp(-10 * delta))
 
       // Hitung arah maju berdasarkan rotasi mobil
       // Balik arah karena model mobil menghadap belakang
