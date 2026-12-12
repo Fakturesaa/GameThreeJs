@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { Lintasan } from './lintasan.ts'
+import { posisiDiJalur, type Lintasan } from './lintasan.ts'
 
 export interface KontrolMobil {
   update: (delta: number, kamera: THREE.PerspectiveCamera) => void
@@ -73,11 +73,12 @@ export async function setupMobil(
     tombol.clear()
   })
 
-  // Kontrol mobil yang independent dari jalur
-  let posisiX = 0
-  let posisiZ = 0
-  let rotasiY = Math.PI / 2  // Mulai dengan rotasi π/2 agar menghadap ke depan jalur
-  let rotasiYTarget = Math.PI / 2  // Target rotasi untuk smooth steering
+  // Mulai di tengah jalan pada titik awal lintasan, bukan di pusat map.
+  const spawn = posisiDiJalur(lintasan, 0)
+  let posisiX = spawn.posisi.x
+  let posisiZ = spawn.posisi.z
+  let rotasiY = Math.atan2(-spawn.arah.x, -spawn.arah.z)
+  let rotasiYTarget = rotasiY
   let kecepatan = 0
   let inputBelok = 0
 
@@ -93,6 +94,9 @@ export async function setupMobil(
   const kameraTarget = new THREE.Vector3()
   const posisiKamera = new THREE.Vector3()
   const arahMaju = new THREE.Vector3()
+
+  mobil.position.set(posisiX, lintasan.tinggi, posisiZ)
+  mobil.rotation.y = rotasiY + KOREKSI_ARAH_MOBIL
 
   return {
     update(delta: number, kamera: THREE.PerspectiveCamera): void {
