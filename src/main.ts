@@ -1,60 +1,74 @@
 import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { setupWorld } from './world.ts'
+import { buatGarisJalur, buatLintasan } from './lintasan.ts'
+import type { Lintasan } from './lintasan.ts'
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const kanvas = document.querySelector<HTMLCanvasElement>('#game')
+const status = document.querySelector<HTMLParagraphElement>('#status')
+if (!kanvas || !status) throw new Error('Elemen #game / #status tidak ada di index.html')
 
-<div class="ticks"></div>
+const renderer = new THREE.WebGLRenderer({ canvas: kanvas, antialias: true })
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.18
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const scene = new THREE.Scene()
+const kamera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 5000)
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+const kontrol = new OrbitControls(kamera, renderer.domElement)
+kontrol.enableDamping = true
+kontrol.dampingFactor = 0.08
+kontrol.maxPolarAngle = Math.PI * 0.495
+kontrol.minDistance = 5
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+const jam = new THREE.Clock()
+
+async function mulai(): Promise<void> {
+  const model = await setupWorld(scene, renderer)
+
+  const lintasan = buatLintasan(model)
+  scene.add(buatGarisJalur(lintasan))
+
+  aturKamera(model)
+  tampilkanStatus(lintasan)
+
+  renderer.setAnimationLoop(() => {
+    jam.getDelta()
+    kontrol.update()
+    renderer.render(scene, kamera)
+  })
+}
+
+function aturKamera(model: THREE.Object3D): void {
+  const kotak = new THREE.Box3().setFromObject(model)
+  const ukuran = kotak.getSize(new THREE.Vector3())
+  const pusat = kotak.getCenter(new THREE.Vector3())
+  const luas = Math.max(ukuran.x, ukuran.z)
+
+  kamera.position.set(pusat.x + luas * 0.58, luas * 0.36, pusat.z + luas * 0.58)
+  kontrol.target.copy(pusat)
+  kontrol.maxDistance = luas * 3
+  kontrol.update()
+}
+
+function tampilkanStatus(lintasan: Lintasan): void {
+  const km = lintasan.panjang / 1000
+  status!.textContent =
+    `Jalur ${lintasan.panjang.toFixed(0)} m (${km.toFixed(2)} km) - ` +
+    `lebar ${lintasan.lebar.toFixed(1)} m - ${lintasan.titik.length} titik`
+}
+
+window.addEventListener('resize', () => {
+  kamera.aspect = window.innerWidth / window.innerHeight
+  kamera.updateProjectionMatrix()
+  renderer.setSize(window.innerWidth, window.innerHeight)
+})
+
+mulai().catch((galat: unknown) => {
+  const pesan = galat instanceof Error ? galat.message : String(galat)
+  status!.textContent = `Gagal memuat lintasan: ${pesan}`
+  console.error(galat)
+})

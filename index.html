@@ -1,13 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>threejs</title>
+    <title>Lintasan 3D — Game Three.js</title>
   </head>
   <body>
-    <div id="app"></div>
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <h1>Lintasan Sirkuit</h1>
+      <p id="status">Memuat lintasan…</p>
+      <p id="petunjuk">Drag: putar · Scroll: zoom · Klik kanan: geser</p>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
