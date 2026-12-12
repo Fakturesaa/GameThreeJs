@@ -32,6 +32,10 @@ async function mulai(): Promise<void> {
   const lintasan = buatLintasan(model)
   scene.add(buatGarisJalur(lintasan))
 
+  // Tempat pemasangan mobil nanti:
+  //   const updateMobil = setupCar(scene, lintasan)   // dari './car.ts'
+  //   lalu panggil updateMobil(dt, kamera) di dalam loop di bawah.
+
   aturKamera(model)
   tampilkanStatus(lintasan)
 

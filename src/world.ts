@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 /** Aset utama: hasil ekspor Blender (public/assets/RuteJalan.glb). */
 export const BERKAS_LINTASAN = '/assets/RuteJalan.glb'
+/** Nama cadangan, kalau asetnya diganti nama. */
 const CADANGAN = ['/assets/lintasan.glb', '/assets/rute.glb']
 
 const WARNA_LANGIT = 0xf6b98a
