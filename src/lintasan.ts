@@ -1,25 +1,15 @@
 import * as THREE from 'three'
 
-/** Hasil pembacaan jalur dari mesh aspal. */
 export interface Lintasan {
-  /** Garis tengah jalan, tertutup (loop). */
   jalur: THREE.CatmullRomCurve3
-  /** Titik-titik garis tengah (dipakai untuk menggambar garis bantu). */
   titik: THREE.Vector3[]
-  /** Panjang keliling jalur, meter. */
   panjang: number
-  /** Perkiraan lebar aspal, meter. */
   lebar: number
-  /** Tinggi permukaan aspal, meter. */
   tinggi: number
 }
 
 const JUMLAH_BIN = 720
 
-/**
- * Mencari mesh aspal di dalam model.
- * Prioritas: nama "Badan_Jalan"; kalau tidak ada, mesh dengan vertex terbanyak.
- */
 export function cariMeshJalan(akar: THREE.Object3D): THREE.Mesh | null {
   let sesuaiNama: THREE.Mesh | null = null
   let terbesar: THREE.Mesh | null = null
@@ -42,13 +32,6 @@ export function cariMeshJalan(akar: THREE.Object3D): THREE.Mesh | null {
   return sesuaiNama ?? terbesar
 }
 
-/**
- * Membaca jalur kendaraan dari geometri aspal.
- *
- * Caranya: setiap vertex jalan dipetakan ke sektor sudut mengelilingi pusat
- * lintasan, lalu radius rata-rata per sektor dipakai sebagai garis tengah.
- * Cocok untuk lintasan tertutup yang mengelilingi satu titik pusat.
- */
 export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lintasan {
   const jalan = cariMeshJalan(akar)
   if (!jalan) throw new Error('Mesh aspal tidak ditemukan di dalam model lintasan')
@@ -93,13 +76,13 @@ export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lint
     tinggi[i] /= hitung[i]
     lebarPerBin.push(rMaks[i] - rMin[i])
   }
-  if (lebarPerBin.length < 8) throw new Error('Sebaran vertex aspal tidak membentuk lingkaran tertutup')
+  if (lebarPerBin.length < 8) {
+    throw new Error('Sebaran vertex aspal tidak membentuk lingkaran tertutup')
+  }
 
-  // Isi sektor kosong dengan rata-rata dua tetangga terdekat (melingkar).
   isiKosong(radius, hitung)
   isiKosong(tinggi, hitung)
 
-  // Haluskan supaya lebar aspal tidak menimbulkan gerigi pada garis tengah.
   const halus = haluskan(radius, 5)
   const tinggiHalus = haluskan(tinggi, 5)
 
@@ -130,10 +113,6 @@ export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lint
   }
 }
 
-/**
- * Posisi & arah pada jalur. `t` 0..1 (boleh lebih, otomatis dibungkus).
- * `samping` menggeser ke kiri/kanan jalur dalam meter (untuk lajur mobil).
- */
 export function posisiDiJalur(
   lintasan: Lintasan,
   t: number,
@@ -147,7 +126,6 @@ export function posisiDiJalur(
   return { posisi, arah, normal }
 }
 
-/** Garis bantu tipis mengikuti jalur — enak untuk memastikan jalur benar. */
 export function buatGarisJalur(lintasan: Lintasan, warna = 0xffd166): THREE.Line {
   const geometri = new THREE.BufferGeometry().setFromPoints(lintasan.titik)
   const material = new THREE.LineBasicMaterial({ color: warna, transparent: true, opacity: 0.8 })
