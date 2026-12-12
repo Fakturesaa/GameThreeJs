@@ -1,14 +1,13 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { posisiDiJalur } from './lintasan.ts'
 import type { Lintasan } from './lintasan.ts'
 
 export interface KontrolMobil {
   update: (delta: number, kamera: THREE.PerspectiveCamera) => void
 }
 
-// Jika bagian depan mobil menghadap ke arah yang salah,
-// ubah nilainya menjadi Math.PI.
+// Hidung model car1.glb menghadap sumbu lokal -X.
+// Tanpa koreksi tambahan, kita sesuaikan inisialisasi rotasi saja
 const KOREKSI_ARAH_MOBIL = 0
 
 export async function setupMobil(
@@ -49,7 +48,7 @@ export async function setupMobil(
     }
   })
 
-  // Grup ini menjadi titik posisi dan rotasi mobil di jalur.
+  // Grup ini menjadi titik posisi dan rotasi mobil di dunia.
   const mobil = new THREE.Group()
   mobil.name = 'Mobil_Pemain'
   mobil.add(modelMobil)
@@ -74,20 +73,23 @@ export async function setupMobil(
     tombol.clear()
   })
 
-  let t = 0.02
+  // Kontrol mobil yang independent dari jalur
+  let posisiX = 0
+  let posisiZ = 0
+  let rotasiY = Math.PI / 2  // Mulai dengan rotasi π/2 agar menghadap ke depan jalur
+  let rotasiYTarget = Math.PI / 2  // Target rotasi untuk smooth steering
   let kecepatan = 0
-  let geserSamping = 0
 
   const kecepatanMaks = 35
   const percepatan = 18
   const perlambatan = 24
   const kecepatanMundur = 10
-  const kecepatanGeser = lintasan.lebar * 0.45
-  const batasSamping = lintasan.lebar * 0.32
+  const kecepatanBelok = Math.PI * 1.5 // radian per detik
+  const smoothSteering = 8 // smoothness factor untuk steering interpolation
 
-  const arah = new THREE.Vector3()
   const kameraTarget = new THREE.Vector3()
   const posisiKamera = new THREE.Vector3()
+  const arahMaju = new THREE.Vector3()
 
   return {
     update(delta: number, kamera: THREE.PerspectiveCamera): void {
@@ -96,6 +98,7 @@ export async function setupMobil(
       const kiri = tombol.has('a') || tombol.has('arrowleft')
       const kanan = tombol.has('d') || tombol.has('arrowright')
 
+      // Kontrol kecepatan: hanya W dan S
       if (maju) {
         kecepatan = Math.min(kecepatan + percepatan * delta, kecepatanMaks)
       } else if (mundur) {
@@ -106,30 +109,31 @@ export async function setupMobil(
         kecepatan = Math.min(kecepatan + perlambatan * delta, 0)
       }
 
-      if (kiri) geserSamping -= kecepatanGeser * delta
-      if (kanan) geserSamping += kecepatanGeser * delta
+      // Kontrol belok: A untuk kiri, D untuk kanan
+      // Gunakan target rotasi yang diinterpolasi untuk smooth steering
+      if (kiri) rotasiYTarget += kecepatanBelok * delta
+      if (kanan) rotasiYTarget -= kecepatanBelok * delta
 
-      geserSamping = THREE.MathUtils.clamp(
-        geserSamping,
-        -batasSamping,
-        batasSamping,
-      )
+      // Smooth interpolation dari rotasi saat ini ke target
+      rotasiY += (rotasiYTarget - rotasiY) * smoothSteering * delta
 
-      // Kecepatan diubah menjadi perpindahan sepanjang jalur.
-      t += (kecepatan * delta) / lintasan.panjang
+      // Hitung arah maju berdasarkan rotasi mobil
+      // Balik arah karena model mobil menghadap belakang
+      arahMaju.set(-Math.sin(rotasiY), 0, -Math.cos(rotasiY))
 
-      const hasil = posisiDiJalur(lintasan, t, geserSamping)
-      mobil.position.copy(hasil.posisi)
-      arah.copy(hasil.arah)
+      // Update posisi berdasarkan kecepatan dan arah
+      posisiX += arahMaju.x * kecepatan * delta
+      posisiZ += arahMaju.z * kecepatan * delta
 
-      // Three.js menganggap arah depan standar objek adalah sumbu -Z.
-      mobil.rotation.y =
-        Math.atan2(-arah.x, -arah.z) + KOREKSI_ARAH_MOBIL
+      // Set posisi dan rotasi mobil di dunia
+      mobil.position.set(posisiX, lintasan.tinggi, posisiZ)
+      mobil.rotation.y = rotasiY + KOREKSI_ARAH_MOBIL
 
-      // Kamera berada di belakang dan sedikit di atas mobil.
+      // Kamera berada di belakang mobil
       posisiKamera
-        .copy(mobil.position)
-        .addScaledVector(arah, -8)
+        .copy(arahMaju)
+        .multiplyScalar(-8)
+        .add(mobil.position)
       posisiKamera.y += 4
 
       kamera.position.lerp(
