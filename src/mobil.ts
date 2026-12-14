@@ -129,13 +129,14 @@ export async function setupMobil(
   let pitchHalus = 0
   let intensitasRem = 0.15
 
-  const kecepatanMaks = 30
-  const percepatan = 6
-  const kecepatanMundur = 9
-  const perlambatanRem = 14
-  const perlambatanRemTangan = 13
-  const responsBelok = 4
-  const pemulihanBelok = 7
+  const kecepatanMaks = 40
+  const percepatan = 8
+  const kecepatanMundur = 10
+  const perlambatan = 5
+  const perlambatanRem = 20
+  const perlambatanRemTangan = 20
+  const responsBelok = 8
+  const pemulihanBelok = 12
 
   const kameraTarget = new THREE.Vector3()
   const posisiKamera = new THREE.Vector3()
@@ -190,23 +191,20 @@ export async function setupMobil(
         if (kecepatan > 0) kecepatan = Math.max(kecepatan - perlambatanRemTangan * delta, 0)
         else if (kecepatan < 0) kecepatan = Math.min(kecepatan + perlambatanRemTangan * delta, 0)
       } else if (maju) {
-        if (kecepatan < 0) {
-          kecepatan = Math.min(kecepatan + percepatan * 1.6 * delta, 0)
-        } else {
-          const faktor = 1 - 0.75 * (kecepatan / kecepatanMaks)
-          kecepatan = Math.min(kecepatan + percepatan * faktor * delta, kecepatanMaks)
-        }
+        kecepatan = Math.min(kecepatan + percepatan * delta, kecepatanMaks)
       } else if (mundur) {
-        if (kecepatan > 0) {
+        if (kecepatan > 0.5) {
           kecepatan = Math.max(kecepatan - perlambatanRem * delta, 0)
         } else {
-          const faktor = 1 - 0.5 * (Math.abs(kecepatan) / kecepatanMundur)
-          kecepatan = Math.max(kecepatan - percepatan * faktor * delta, -kecepatanMundur)
+          kecepatan = Math.max(kecepatan - percepatan * delta, -kecepatanMundur)
         }
-      } else if (kecepatan !== 0) {
-        const hambatan = Math.sign(kecepatan) * 1.8 + 0.012 * kecepatan * Math.abs(kecepatan)
-        const baru = kecepatan - hambatan * delta
-        kecepatan = Math.sign(baru) !== Math.sign(kecepatan) || Math.abs(baru) < 0.02 ? 0 : baru
+      } else {
+        // Perlambatan natural
+        if (kecepatan > 0) {
+          kecepatan = Math.max(kecepatan - perlambatan * delta, 0)
+        } else if (kecepatan < 0) {
+          kecepatan = Math.min(kecepatan + perlambatan * delta, 0)
+        }
       }
 
       const targetBelok = kiri ? 1 : kanan ? -1 : 0
@@ -214,11 +212,16 @@ export async function setupMobil(
       inputBelok += (targetBelok - inputBelok) * (1 - Math.exp(-respons * delta))
 
       const kecepatanAbs = Math.abs(kecepatan)
-      if (kecepatanAbs > 0.05) {
-        const yawMaks = Math.min(2.8, 14 / Math.max(kecepatanAbs, 1))
-        const efektivitas = Math.min(kecepatanAbs / 6, 1)
-        rotasiYTarget +=
-          inputBelok * yawMaks * efektivitas * Math.sign(kecepatan) * delta
+      
+      // Mobil harus bergerak dulu baru bisa belok - tidak bisa belok saat diam
+      if (kecepatanAbs > 2) {
+        // Steering konstan - tidak bergantung kecepatan
+        const kecepatanBelok = 2.5 // rad/s - konstan di semua kecepatan
+        rotasiYTarget += inputBelok * kecepatanBelok * Math.sign(kecepatan) * delta
+      } else if (kecepatanAbs > 0.1) {
+        // Di kecepatan sangat rendah (0.1 - 2 m/s), belok sangat lambat/terbatas
+        const kecepatanBelokLambat = 0.8 * (kecepatanAbs / 2) // scale dengan kecepatan
+        rotasiYTarget += inputBelok * kecepatanBelokLambat * Math.sign(kecepatan) * delta
       }
 
       rotasiY += (rotasiYTarget - rotasiY) * (1 - Math.exp(-10 * delta))
