@@ -129,8 +129,8 @@ export async function setupMobil(
   let pitchHalus = 0
   let intensitasRem = 0.15
 
-  const kecepatanMaks = 29
-  const percepatan = 8.9
+  const kecepatanMaks = 30
+  const percepatan = 6
   const kecepatanMundur = 9
   const perlambatanRem = 14
   const perlambatanRemTangan = 13
