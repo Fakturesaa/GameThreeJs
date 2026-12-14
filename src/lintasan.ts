@@ -10,26 +10,48 @@ export interface Lintasan {
 
 const JUMLAH_BIN = 720
 
+function skorNamaJalan(nama: string): number {
+  const n = nama.toLowerCase()
+  if (/badan[_-]?jalan/.test(n)) return 0
+  if (/jalan_(lingkar|lintas)/.test(n) && /asphalt|aspal/.test(n)) return 1
+  if (/asphalt|aspal/.test(n)) return 2
+  if (/road|track/.test(n)) return 3
+  return Infinity
+}
+
 export function cariMeshJalan(akar: THREE.Object3D): THREE.Mesh | null {
-  let sesuaiNama: THREE.Mesh | null = null
-  let terbesar: THREE.Mesh | null = null
-  let vertexTerbesar = 0
+  let kandidatNama: THREE.Mesh | null = null
+  let skorTerbaik = Infinity
+  let vertexTerbaik = -1
+  let cadangan: THREE.Mesh | null = null
+  let vertexCadangan = -1
 
   akar.traverse((anak) => {
     const mesh = anak as THREE.Mesh
     if (!mesh.isMesh || !mesh.geometry) return
-
     const jumlah = mesh.geometry.attributes.position?.count ?? 0
-    if (jumlah > vertexTerbesar) {
-      vertexTerbesar = jumlah
-      terbesar = mesh
+    if (jumlah === 0) return
+
+    const skor = skorNamaJalan(mesh.name)
+    if (skor !== Infinity && (skor < skorTerbaik || (skor === skorTerbaik && jumlah > vertexTerbaik))) {
+      kandidatNama = mesh
+      skorTerbaik = skor
+      vertexTerbaik = jumlah
     }
-    if (!sesuaiNama && /badan[_-]?jalan|road|aspal|track/i.test(mesh.name)) {
-      sesuaiNama = mesh
+
+    if (/pohon|tree|daun|leaf|tajuk|ground|grass|tanah|plane|rumput/i.test(mesh.name)) return
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+    const ukuran = mesh.geometry.boundingBox!.getSize(new THREE.Vector3())
+    const vertikal = Math.max(ukuran.x, ukuran.y, ukuran.z)
+    const terendah = Math.min(ukuran.x, ukuran.y, ukuran.z)
+    if (terendah > 2 || terendah > vertikal * 0.05) return
+    if (jumlah > vertexCadangan) {
+      cadangan = mesh
+      vertexCadangan = jumlah
     }
   })
 
-  return sesuaiNama ?? terbesar
+  return kandidatNama ?? cadangan
 }
 
 export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lintasan {
@@ -50,7 +72,7 @@ export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lint
   const pusat = kotak.getCenter(new THREE.Vector3())
 
   const radius = new Float64Array(jumlahBin)
-  const tinggi = new Float64Array(jumlahBin)
+  const tinggi = new Float64Array(jumlahBin).fill(-Infinity)
   const hitung = new Uint32Array(jumlahBin)
   const rMin = new Float64Array(jumlahBin).fill(Infinity)
   const rMaks = new Float64Array(jumlahBin).fill(-Infinity)
@@ -63,28 +85,32 @@ export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lint
     const r = Math.hypot(dx, dz)
 
     radius[bin] += r
-    tinggi[bin] += p.y
+    if (p.y > tinggi[bin]) tinggi[bin] = p.y
     hitung[bin] += 1
     if (r < rMin[bin]) rMin[bin] = r
     if (r > rMaks[bin]) rMaks[bin] = r
   }
 
-  const lebarPerBin: number[] = []
+  const lebarPerBin: number[] = new Array(jumlahBin).fill(NaN)
+  let jumlahBinTerisi = 0
   for (let i = 0; i < jumlahBin; i++) {
     if (hitung[i] === 0) continue
     radius[i] /= hitung[i]
-    tinggi[i] /= hitung[i]
-    lebarPerBin.push(rMaks[i] - rMin[i])
+    lebarPerBin[i] = rMaks[i] - rMin[i]
+    jumlahBinTerisi++
   }
-  if (lebarPerBin.length < 8) {
+  if (jumlahBinTerisi < 8) {
     throw new Error('Sebaran vertex aspal tidak membentuk lingkaran tertutup')
   }
 
-  isiKosong(radius, hitung)
-  isiKosong(tinggi, hitung)
+  const punyaData = Array.from({ length: jumlahBin }, (_, i) => hitung[i] > 0)
+  isiKosong(radius, [...punyaData])
+  isiKosong(tinggi, [...punyaData])
+  isiKosong(lebarPerBin, punyaData)
 
   const halus = haluskan(radius, 5)
   const tinggiHalus = haluskan(tinggi, 5)
+  const lebarHalus = medianSirkular(lebarPerBin, 15)
 
   const titik: THREE.Vector3[] = []
   for (let i = 0; i < jumlahBin; i++) {
@@ -101,8 +127,9 @@ export function buatLintasan(akar: THREE.Object3D, jumlahBin = JUMLAH_BIN): Lint
   const jalur = new THREE.CatmullRomCurve3(titik, true, 'centripetal', 0.5)
   jalur.arcLengthDivisions = 2000
 
-  lebarPerBin.sort((a, b) => a - b)
-  const lebar = lebarPerBin[Math.floor(lebarPerBin.length * 0.6)]
+  const lebarValid = lebarHalus.filter((w) => Number.isFinite(w) && w > 0).sort((a, b) => a - b)
+  if (lebarValid.length === 0) throw new Error('Lebar jalan tidak terbaca dari model')
+  const lebar = lebarValid[Math.floor(lebarValid.length / 2)]
 
   return {
     jalur,
@@ -126,31 +153,30 @@ export function posisiDiJalur(
   return { posisi, arah, normal }
 }
 
-export function buatGarisJalur(lintasan: Lintasan, warna = 0xffd166): THREE.Line {
-  const geometri = new THREE.BufferGeometry().setFromPoints(lintasan.titik)
-  const material = new THREE.LineBasicMaterial({ color: warna, transparent: true, opacity: 0.8 })
-  const garis = new THREE.LineLoop(geometri, material)
-  garis.position.y += 0.06
-  garis.name = 'Garis_Jalur'
-  return garis
-}
+function isiKosong(nilai: ArrayLike<number> & { [index: number]: number }, punyaDataAwal: boolean[]): void {
+  const n = punyaDataAwal.length
+  const punyaData = [...punyaDataAwal]
+  const awal = punyaData.indexOf(true)
+  if (awal < 0) throw new Error('Tidak ada bin yang terisi untuk diinterpolasi')
 
-function isiKosong(nilai: Float64Array, hitung: Uint32Array): void {
-  const n = nilai.length
-  for (let i = 0; i < n; i++) {
-    if (hitung[i] !== 0) continue
-    let kiri = i
-    let kanan = i
-    for (let j = 1; j <= n; j++) {
-      kiri = (i - j + n) % n
-      if (hitung[kiri] !== 0) break
+  let i = awal
+  for (;;) {
+    let j = i
+    do {
+      j = (j + 1) % n
+    } while (!punyaData[j])
+    const jarak = (j - i + n) % n
+    if (jarak > 1) {
+      const nilaiI = nilai[i]
+      const nilaiJ = nilai[j]
+      for (let k = 1; k < jarak; k++) {
+        const idx = (i + k) % n
+        nilai[idx] = nilaiI + (nilaiJ - nilaiI) * (k / jarak)
+        punyaData[idx] = true
+      }
     }
-    for (let j = 1; j <= n; j++) {
-      kanan = (i + j) % n
-      if (hitung[kanan] !== 0) break
-    }
-    nilai[i] = (nilai[kiri] + nilai[kanan]) / 2
-    hitung[i] = 1
+    if (j === awal) break
+    i = j
   }
 }
 
@@ -162,6 +188,22 @@ function haluskan(nilai: Float64Array, jendela: number): Float64Array {
     let total = 0
     for (let j = -setengah; j <= setengah; j++) total += nilai[(i + j + n) % n]
     hasil[i] = total / jendela
+  }
+  return hasil
+}
+
+function medianSirkular(nilai: number[], jendela: number): number[] {
+  const n = nilai.length
+  const setengah = Math.floor(jendela / 2)
+  const hasil = new Array<number>(n)
+  for (let i = 0; i < n; i++) {
+    const sampel: number[] = []
+    for (let j = -setengah; j <= setengah; j++) {
+      const w = nilai[(i + j + n) % n]
+      if (Number.isFinite(w)) sampel.push(w)
+    }
+    sampel.sort((a, b) => a - b)
+    hasil[i] = sampel.length ? sampel[Math.floor(sampel.length / 2)] : NaN
   }
   return hasil
 }
