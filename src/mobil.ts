@@ -39,6 +39,7 @@ export async function setupMobil(
   const pusat = kotak.getCenter(new THREE.Vector3())
 
   modelMobil.position.set(-pusat.x, -kotak.min.y, -pusat.z)
+  modelMobil.rotation.y = Math.PI // Putar 180 derajat untuk memperbaiki arah
 
   const ukuranMobil = kotak.getSize(new THREE.Vector3())
   const lebarMobil = Math.min(ukuranMobil.x, ukuranMobil.z)
