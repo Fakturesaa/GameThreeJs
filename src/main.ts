@@ -1,60 +1,80 @@
 import './style.css'
 import * as THREE from 'three'
-import { setupWorld } from './world.ts'
-import { buatGarisJalur, buatLintasan } from './lintasan.ts'
+import { gabungkanModelStatis, setupWorld } from './world.ts'
+import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
+import { buatTabrakan } from './tabrakan.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
-const status = document.querySelector<HTMLParagraphElement>('#status')
+const statusEl = document.querySelector<HTMLParagraphElement>('#status')
+const elemenKecepatan = document.querySelector<HTMLSpanElement>('#kecepatan')
 
-if (!kanvas || !status) {
+if (!kanvas || !statusEl) {
   throw new Error('Elemen #game / #status tidak ada di index.html')
 }
+const statusTerjaga: HTMLParagraphElement = statusEl
 
 const renderer = new THREE.WebGLRenderer({
   canvas: kanvas,
   antialias: true,
+  powerPreference: 'high-performance',
 })
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+function terapkanPixelRatio(): void {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+}
+
+terapkanPixelRatio()
 renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.18
+renderer.toneMappingExposure = 1.05
 
 const scene = new THREE.Scene()
 
 const kamera = new THREE.PerspectiveCamera(
-  65,
+  64,
   window.innerWidth / window.innerHeight,
-  0.1,
-  5000,
+  0.5,
+  2500,
 )
 
 const jam = new THREE.Clock()
+const manajer = new THREE.LoadingManager()
+manajer.onProgress = (_url, terMuuat, total) => {
+  if (total > 1) {
+    statusEl.textContent = `Memuat aset… ${Math.round((terMuuat / total) * 100)}%`
+  }
+}
 
 async function mulai(): Promise<void> {
-  // Memuat map dan ambience.
-  const modelMap = await setupWorld(scene, renderer)
+  const dunia = await setupWorld(scene, renderer, manajer)
 
-  // Membaca jalur dari model jalan.
-  const lintasan = buatLintasan(modelMap)
+  const lintasan = buatLintasan(dunia.model)
+  const tabrakan = buatTabrakan(dunia.model)
+  gabungkanModelStatis(dunia.model)
 
-  // Garis bantu untuk melihat jalur tengah jalan.
-  scene.add(buatGarisJalur(lintasan))
-
-  // Memuat mobil dan menyiapkan kontrol serta kamera.
-  const mobil = await setupMobil(scene, lintasan)
+  const mobil = await setupMobil(scene, lintasan, { renderer, manajer, tabrakan })
 
   const km = lintasan.panjang / 1000
-  status!.textContent =
+  statusTerjaga.textContent =
     `Jalur ${lintasan.panjang.toFixed(0)} m (${km.toFixed(2)} km) - ` +
     `lebar ${lintasan.lebar.toFixed(1)} m`
 
+  let kmhTerakhir = -1
   renderer.setAnimationLoop(() => {
     const delta = Math.min(jam.getDelta(), 0.05)
 
-    // Perbarui posisi mobil dan kamera setiap frame.
     mobil.update(delta, kamera)
+    dunia.perbaruiMatahari(mobil.posisi)
+
+    if (elemenKecepatan) {
+      const kmh = Math.round(Math.abs(mobil.kecepatan) * 3.6)
+      if (kmh !== kmhTerakhir) {
+        kmhTerakhir = kmh
+        elemenKecepatan.textContent = String(kmh)
+      }
+    }
 
     renderer.render(scene, kamera)
   })
@@ -63,11 +83,12 @@ async function mulai(): Promise<void> {
 window.addEventListener('resize', () => {
   kamera.aspect = window.innerWidth / window.innerHeight
   kamera.updateProjectionMatrix()
+  terapkanPixelRatio()
   renderer.setSize(window.innerWidth, window.innerHeight)
 })
 
 mulai().catch((galat: unknown) => {
   const pesan = galat instanceof Error ? galat.message : String(galat)
-  status!.textContent = `Gagal memulai game: ${pesan}`
+  statusEl.textContent = `Gagal memulai game: ${pesan}`
   console.error(galat)
 })

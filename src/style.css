@@ -80,11 +80,100 @@ body {
 }
 
 @media (max-width: 520px) {
+  #hud {
+    max-width: calc(100vw - 150px);
+  }
+
   #info {
     font-size: 11px;
     white-space: normal;
     text-align: center;
     border-radius: 12px;
     width: calc(100vw - 32px);
+  }
+}
+
+#speedo {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 1px solid var(--garis);
+  border-radius: 12px;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+#speedo #kecepatan {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+#speedo small {
+  color: var(--teks-redup);
+  font-size: 12px;
+}
+
+#kontrol-sentuh {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  #kontrol-sentuh {
+    display: block;
+  }
+
+  #kontrol-sentuh .grup {
+    position: fixed;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    z-index: 10;
+  }
+
+  #kontrol-sentuh .grup-kiri {
+    left: 16px;
+  }
+
+  #kontrol-sentuh .grup-kanan {
+    right: 16px;
+  }
+
+  #kontrol-sentuh button {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 1px solid var(--garis);
+    background: var(--panel);
+    backdrop-filter: blur(6px);
+    color: var(--teks);
+    font-size: 20px;
+    font-weight: 650;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #kontrol-sentuh button.utama {
+    width: 76px;
+    height: 76px;
+    font-size: 24px;
+  }
+
+  #kontrol-sentuh button.aktif {
+    background: rgba(255, 180, 84, 0.75);
+    color: #1a1208;
+  }
+
+  #info {
+    display: none;
   }
 }
