@@ -14,7 +14,6 @@ const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput/i
 export interface Dunia {
   model: THREE.Group
   perbaruiMatahari: (target: THREE.Vector3) => void
-  aturBayangan: (aktif: boolean, resolusi: number) => void
 }
 
 function buatLangit(): THREE.Mesh {
@@ -110,13 +109,6 @@ export async function setupWorld(
     matahari.target.updateMatrixWorld()
   }
 
-  const aturBayangan = (aktif: boolean, resolusi: number): void => {
-    renderer.shadowMap.enabled = aktif
-    matahari.castShadow = aktif
-    matahari.shadow.mapSize.set(resolusi, resolusi)
-    matahari.shadow.needsUpdate = true
-  }
-
   const model = await muatLintasan(scene, manajer)
 
   const tanahMaterial = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
@@ -127,7 +119,7 @@ export async function setupWorld(
   tanah.receiveShadow = true
   scene.add(tanah)
 
-  return { model, perbaruiMatahari, aturBayangan }
+  return { model, perbaruiMatahari }
 }
 
 async function muatLintasan(
