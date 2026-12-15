@@ -3,11 +3,13 @@ import * as THREE from 'three'
 /**
  * Nama mesh bangunan yang harus memblokir mobil.
  *
- * Hanya badan bangunan (dinding) yang dipakai supaya mobil tetap bisa
- * melewati area terbuka seperti kanopi SPBU, tiang, pohon, dan gapura.
+ * Pada aset RuteJalan, mesh dinding dan pagar dipakai. Tiang, pohon, kanopi,
+ * serta dekorasi kecil tetap dilewati agar jalan tidak tertutup collider.
  */
 const POLA_BANGUNAN =
   /^(Rumah_Body|Ruko_Body|Masjid_Body|Masjid_Menara|Sekolah_(SD|SMP|SMA)_Body|RS_Main|Pos_Body|WMadura_Body|WMakan_Body|Mini_Body|SPBU_Office)[\d.]*$/i
+const POLA_STRUKTUR_RUTE =
+  /^cougarct\d+_DFF_(?:spg_wall1|wall\w*|drComplex1|wood01g|tool_store|toolwall1|fence55\w*|guardr\d*)[\w.]*_0$/i
 
 const UKURAN_SEL = 16
 
@@ -63,7 +65,7 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   akar.traverse((objek) => {
     const mesh = objek as THREE.Mesh
     if (!mesh.isMesh || !mesh.geometry) return
-    if (!POLA_BANGUNAN.test(mesh.name)) return
+    if (!POLA_BANGUNAN.test(mesh.name) && !POLA_STRUKTUR_RUTE.test(mesh.name)) return
 
     mesh.geometry.computeBoundingBox()
     const kotakLokal = mesh.geometry.boundingBox

@@ -2,9 +2,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-/** Aset utama: hasil ekspor Blender (public/assets/RuteJalan.glb). */
+/** Aset utama desa dan jalan yang dipakai game. */
 export const BERKAS_LINTASAN = '/assets/RuteJalan.glb'
-const CADANGAN = ['/assets/lintasan.glb', '/assets/rute.glb']
 
 const WARNA_KABUT = new THREE.Color(0xcfe0ef)
 const WARNA_LANGIT_ATAS = new THREE.Color(0x2f6fbd)
@@ -128,7 +127,7 @@ async function muatLintasan(
   manajer?: THREE.LoadingManager,
 ): Promise<THREE.Group> {
   const loader = new GLTFLoader(manajer)
-  const daftar = [BERKAS_LINTASAN, ...CADANGAN]
+  const daftar = [BERKAS_LINTASAN]
   for (const url of daftar) {
     try {
       const gltf = await loader.loadAsync(url)
