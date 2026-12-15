@@ -148,6 +148,7 @@ function rapikanModel(model: THREE.Group): THREE.Group {
     if (mesh.isMesh) {
       mesh.castShadow = true
       mesh.receiveShadow = true
+      mesh.frustumCulled = true
     }
   })
 
@@ -208,7 +209,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
     meshBaru.name = `Statis_${material.name || 'Material'}`
     meshBaru.castShadow = !MATERIAL_DATAR.test(material.name)
     meshBaru.receiveShadow = true
-    meshBaru.frustumCulled = false
+    meshBaru.frustumCulled = true
     meshBaru.matrixAutoUpdate = false
     meshBaru.updateMatrix()
     model.add(meshBaru)
