@@ -180,3 +180,247 @@ export const PENGATURAN_OPTIMASI_DEFAULT: PengaturanOptimasi = {
   frustumCulling: true,
   jarakCulling: 800,
 }
+
+// ============================================================
+// 8. PENGURANGAN DAUN (FOLIAGE CULLING)
+// Menyembunyikan daun/pohon yang terlalu jauh dari kamera
+// agar beban render lebih ringan tanpa mengurangi visual dekat
+// ============================================================
+
+export interface OpsiDaun {
+  /** Regex nama mesh yang dianggap daun / pohon / rumput */
+  polaNama: RegExp
+  /** Jarak maksimal daun masih ditampilkan (meter) */
+  jarakMaks: number
+}
+
+export const OPSI_DAUN_DEFAULT: OpsiDaun = {
+  polaNama: /daun|leaf|leaves|foliage|pohon|tree|bush|semak|rumput|grass/i,
+  jarakMaks: 250,
+}
+
+/**
+ * Kumpulkan semua mesh daun dari model. Panggil sekali setelah model dimuat.
+ */
+export function kumpulkanDaun(
+  model: THREE.Object3D,
+  opsi: Partial<OpsiDaun> = {},
+): THREE.Mesh[] {
+  const { polaNama = OPSI_DAUN_DEFAULT.polaNama } = opsi
+  const daun: THREE.Mesh[] = []
+  model.traverse((objek) => {
+    const mesh = objek as THREE.Mesh
+    if (mesh.isMesh && polaNama.test(mesh.name)) {
+      daun.push(mesh)
+    }
+  })
+  return daun
+}
+
+/**
+ * Terapkan culling daun berdasarkan jarak ke kamera. Panggil setiap frame.
+ * Daun di luar jarakMaks akan disembunyikan (visible = false).
+ */
+export function terapkanCullingDaun(
+  daun: THREE.Mesh[],
+  kamera: THREE.Camera,
+  jarakMaks: number,
+): void {
+  const kamPos = kamera.position
+  const buffer = 20 // buffer 20 m agar objek tidak berkedip di tepat batas
+  for (const mesh of daun) {
+    const jarak = mesh.position.distanceTo(kamPos)
+    // Hysteresis: jika sudah tampil, biarkan tampil sampai melewati jarakMaks + buffer.
+    // Jika sudah sembunyikan, baru tampil jika kembali dalam jarakMaks.
+    const sudahTampil = mesh.visible
+    if (sudahTampil) {
+      mesh.visible = jarak <= jarakMaks + buffer
+    } else {
+      mesh.visible = jarak <= jarakMaks
+    }
+  }
+}
+
+// ============================================================
+// 5. FPS MONITOR
+// Menampilkan FPS real-time di pojok layar untuk mengukur hasil optimasi
+// ============================================================
+
+export class FPSMonitor {
+  private elemen: HTMLElement
+  private frame = 0
+  private waktuTerakhir = performance.now()
+  private aktip = true
+
+  constructor(opsi: {
+    posisikan?: 'kanan-atas' | 'kiri-atas' | 'kanan-bawah' | 'kiri-bawah'
+    warnaTeks?: string
+    warnaLatar?: string
+  } = {}) {
+    const {
+      posisikan = 'kanan-atas',
+      warnaTeks = '#0f0',
+      warnaLatar = 'rgba(0,0,0,0.7)',
+    } = opsi
+
+    this.elemen = document.createElement('div')
+    this.elemen.id = 'fps-monitor'
+    Object.assign(this.elemen.style, {
+      position: 'fixed',
+      padding: '6px 10px',
+      background: warnaLatar,
+      color: warnaTeks,
+      fontFamily: 'monospace',
+      fontSize: '13px',
+      borderRadius: '6px',
+      pointerEvents: 'none',
+      zIndex: '10000',
+      ...(posisikan === 'kanan-atas' ? { top: '10px', right: '10px' } : {}),
+      ...(posisikan === 'kiri-atas' ? { top: '10px', left: '10px' } : {}),
+      ...(posisikan === 'kanan-bawah' ? { bottom: '10px', right: '10px' } : {}),
+      ...(posisikan === 'kiri-bawah' ? { bottom: '10px', left: '10px' } : {}),
+    })
+    document.body.appendChild(this.elemen)
+  }
+
+  tick(): void {
+    if (!this.aktip) return
+    this.frame++
+    const sekarang = performance.now()
+    if (sekarang - this.waktuTerakhir >= 1000) {
+      this.elemen.textContent = `FPS: ${this.frame}`
+      this.frame = 0
+      this.waktuTerakhir = sekarang
+    }
+  }
+
+  setAktif(aktif: boolean): void {
+    this.aktip = aktif
+    this.elemen.style.display = aktif ? '' : 'none'
+  }
+
+  hapus(): void {
+    this.elemen.remove()
+  }
+}
+
+// ============================================================
+// 6. INSTANCED MESH
+// Menggabungkan banyak objek serupa (pohon, pagar, lampu jalan)
+// menjadi satu draw call untuk mengurangi beban CPU/GPU
+// ============================================================
+
+export interface OpsiInstanced {
+  geometri: THREE.BufferGeometry
+  material: THREE.Material
+  jumlah: number
+  matriks: Float32Array
+}
+
+export function buatInstancedMesh(opsi: OpsiInstanced): THREE.InstancedMesh {
+  const instanced = new THREE.InstancedMesh(
+    opsi.geometri,
+    opsi.material,
+    opsi.jumlah,
+  )
+  instanced.instanceMatrix.set(opsi.matriks)
+  instanced.instanceMatrix.needsUpdate = true
+  instanced.frustumCulled = true
+  instanced.castShadow = true
+  instanced.receiveShadow = true
+  return instanced
+}
+
+// ============================================================
+// 7. LEVEL OF DETAIL (LOD) PADA MODEL YANG SUDAH DIMUAT
+// Menerapkan LOD otomatis ke mesh dalam model GLB berdasarkan jumlah vertex
+// ============================================================
+
+export interface OpsiLODModel {
+  /** Mesh yang akan dikonversi ke LOD */
+  mesh: THREE.Mesh
+  /** Jarak perpindahan ke level detail lebih rendah */
+  jarakJauh: number
+  /** Faktor simplifikasi geometri (0.5 = setengah vertex) */
+  faktorDetail?: number
+}
+
+/**
+ * Membuat objek LOD dari satu mesh.
+ * Level dekat = geometri asli, level jauh = geometri yang dikurangi vertex-nya.
+ * Catatan: Three.js tidak memiliki geometry decimation bawaan, jadi level jauh
+ * menggunakan geometri asli dengan draw range dipendek. Untuk hasil terbaik,
+ * gunakan model GLB yang sudah memiliki versi LOD terpisah.
+ */
+export function buatLODDariMesh(opsi: OpsiLODModel): THREE.LOD {
+  const { mesh, jarakJauh, faktorDetail = 0.5 } = opsi
+  const lod = new THREE.LOD()
+
+  // Level dekat: geometri asli
+  const dekat = mesh.clone()
+  dekat.name = `${mesh.name || 'mesh'}_dekat`
+  lod.addLevel(dekat, 0)
+
+  // Level jauh: geometri yang dipersingkat (vertex dikurangi)
+  const jauh = mesh.clone()
+  jauh.name = `${mesh.name || 'mesh'}_jauh`
+  const geoJauh = jauh.geometry
+  const jumlahAsli = geoJauh.attributes.position.count
+  const jumlahJauh = Math.max(3, Math.floor(jumlahAsli * faktorDetail))
+  if (jumlahJauh < jumlahAsli && geoJauh.attributes.position) {
+    geoJauh.setDrawRange(0, jumlahJauh)
+  }
+  geoJauh.computeBoundingBox()
+  geoJauh.computeBoundingSphere()
+  lod.addLevel(jauh, jarakJauh)
+
+  lod.position.copy(mesh.position)
+  lod.rotation.copy(mesh.rotation)
+  lod.scale.copy(mesh.scale)
+  lod.matrixAutoUpdate = mesh.matrixAutoUpdate
+
+  return lod
+}
+
+/**
+ * Terapkan LOD ke semua mesh dalam model yang melebihi batas vertex.
+ * Mesh yang dikonversi akan diganti dengan THREE.LOD di dalam parent-nya.
+ */
+export function terapkanLODKeModel(
+  model: THREE.Object3D,
+  opsi: Partial<OpsiLODModel> & {
+    /** Ambang vertex minimum agar mesh dikonversi ke LOD */
+    minVertex?: number
+    /** Jarak perpindahan default ke level jauh */
+    jarakJauh?: number
+  } = {},
+): number {
+  const { minVertex = 500, jarakJauh = 200 } = opsi
+  let diterapkan = 0
+
+  model.traverse((objek) => {
+    const mesh = objek as THREE.Mesh
+    if (!mesh.isMesh || !mesh.parent) return
+    const geometri = mesh.geometry
+    const posisi = geometri.attributes.position
+    if (!posisi || posisi.count < minVertex) return
+
+    const lod = buatLODDariMesh({
+      mesh,
+      jarakJauh: opsi.jarakJauh ?? jarakJauh,
+      faktorDetail: opsi.faktorDetail,
+    })
+
+    const induk = mesh.parent
+    const indeks = induk.children.indexOf(mesh)
+    if (indeks >= 0) {
+      induk.children.splice(indeks, 1, lod)
+      lod.parent = induk
+      mesh.parent = null
+      mesh.geometry.dispose()
+      diterapkan++
+    }
+  })
+
+  return diterapkan
+}

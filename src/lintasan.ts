@@ -164,7 +164,27 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
   }
 
   // Cari titik awal yang cukup lebar agar bodi mobil langsung berada di aspal.
-  const calonMulai = [...segitiga].sort((a, b) => b.luas - a.luas).slice(0, 80)
+  // Kumpulkan semua calon valid dari segitiga terbesar, lalu pilih yang paling
+  // di tengah jalan (dekat pusat kotak besar seluruh jalan), bukan di pojok/tepi.
+  const calonMulai = [...segitiga].sort((a, b) => b.luas - a.luas).slice(0, 120)
+
+  // Pusat kotak besar seluruh jalan = referensi "tengah jalan"
+  const kotakJalan = new THREE.Box3()
+  for (const t of segitiga) {
+    kotakJalan.expandByPoint(t.a)
+    kotakJalan.expandByPoint(t.b)
+    kotakJalan.expandByPoint(t.c)
+  }
+  const tengahJalan = kotakJalan.getCenter(new THREE.Vector3())
+
+  const calonValid: Array<{
+    x: number
+    z: number
+    tinggi: number
+    arah: THREE.Vector3
+    jarakKePusat: number
+  }> = []
+
   for (const calon of calonMulai) {
     const x = (calon.a.x + calon.b.x + calon.c.x) / 3
     const z = (calon.a.z + calon.b.z + calon.c.z) / 3
@@ -178,10 +198,29 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
       arah.setY(0).normalize()
       const aman = batasiKeJalan(lintasan, x, z, 1.1, arah.x, arah.z, 0.7)
       if (!aman) continue
-      lintasan.posisiAwal.set(aman.x, aman.tinggi, aman.z)
-      lintasan.arahAwal.copy(arah)
-      return lintasan
+
+      const jarakKePusat = aman.x - tengahJalan.x
+      const jarakKePusatZ = aman.z - tengahJalan.z
+      const jarak = Math.sqrt(jarakKePusat * jarakKePusat + jarakKePusatZ * jarakKePusatZ)
+
+      calonValid.push({
+        x: aman.x,
+        z: aman.z,
+        tinggi: aman.tinggi,
+        arah: arah.clone(),
+        jarakKePusat: jarak,
+      })
+      break
     }
+  }
+
+  if (calonValid.length > 0) {
+    // Pilih calon terdekat dengan pusat jalan = paling tengah, bukan pojok
+    calonValid.sort((a, b) => a.jarakKePusat - b.jarakKePusat)
+    const terbaik = calonValid[0]
+    lintasan.posisiAwal.set(terbaik.x, terbaik.tinggi, terbaik.z)
+    lintasan.arahAwal.copy(terbaik.arah)
+    return lintasan
   }
 
   return lintasan
@@ -213,7 +252,7 @@ function titikTerdekatPadaSisi(
   return { x: a.x + dx * u, z: a.z + dz * u, tinggi: a.y + (b.y - a.y) * u }
 }
 
-function cariPermukaanJalan(
+export function cariPermukaanJalan(
   lintasan: Lintasan,
   x: number,
   z: number,
@@ -323,6 +362,30 @@ export function bersihkanRumputDiJalan(akar: THREE.Object3D, lintasan: Lintasan)
     geometri.computeBoundingBox()
     geometri.computeBoundingSphere()
   })
+}
+
+const POLA_PEMBATAS_RUTE =
+  /cougarct\d+_DFF_(?:drComplex\d*|wood01g|tool_store|toolwall\d*|spg_wall\d*|wall\w*|fence\w*|guard\w*)/i
+
+/**
+ * Menyembunyikan SEMUA prop pembatas/pagar/dinding/guardrail pinggir jalan
+ * bawaan map (grup "cougarct*_DFF") yang menempel di tepi aspal.
+ *
+ * Nama asli dari RuteJalan.glb: wall316, wall866, wall866grb, wall516,
+ * wall621, guardr03, guarda2_512, spg_wall1, fence55*, drComplex1, dll.
+ * Dengan disembunyikan, yang terlihat hanya tebing/terrain alami — bukan
+ * pembatas buatan yang menempel pas di tepi jalan.
+ */
+export function sembunyikanPembatasTepiJalan(akar: THREE.Object3D): number {
+  let disembunyikan = 0
+  akar.traverse((objek) => {
+    const mesh = objek as THREE.Mesh
+    if (!mesh.isMesh) return
+    if (!POLA_PEMBATAS_RUTE.test(mesh.name)) return
+    mesh.visible = false
+    disembunyikan++
+  })
+  return disembunyikan
 }
 
 /** Menahan seluruh tapak mobil di permukaan jalan dan mengikuti tinggi aspal. */
