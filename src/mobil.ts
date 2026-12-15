@@ -95,7 +95,7 @@ export async function setupMobil(
   let intensitasRem = 0.15
   let tinggiMobil = spawn.posisi.y + 0.04
 
-  const KECEPATAN_MAKS = 30
+  const KECEPATAN_MAKS = 70
   const PERCEPATAN = 8
   const PERLAMATAN = 5
   const BELOK = 2
@@ -170,7 +170,7 @@ export async function setupMobil(
           arahMaju.z,
           sumbuTabrakan,
         )
-        if (hasil.menabrak) kecepatan *= 0.5
+        if (hasil.menabrak) kecepatan = 0 // nabrak -> langsung berhenti total
         posX = hasil.x
         posZ = hasil.z
       } else {
@@ -192,10 +192,12 @@ export async function setupMobil(
         posZ = posisiAman.z
         tinggiMobil = posisiAman.tinggi + 0.04
       } else {
-        // Tolak langkah yang keluar dari aspal agar mobil tidak jatuh ke tanah.
+        // Menabrak tepi/pembatas jalan: kembali ke posisi aman terakhir dan
+        // LANGSUNG berhenti total (kecepatan 0), tanpa melambat bertahap agar
+        // tidak terasa "macet-macet".
         posX = xLama
         posZ = zLama
-        kecepatan *= Math.max(0, 1 - 10 * delta)
+        kecepatan = 0
       }
 
       mobil.position.set(posX, tinggiMobil, posZ)

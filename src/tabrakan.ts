@@ -1,15 +1,20 @@
 import * as THREE from 'three'
 
 /**
- * Nama mesh bangunan yang harus memblokir mobil.
+ * Collider hanya untuk bangunan / objek yang lebih tinggi dari jalan.
  *
- * Pada aset RuteJalan, mesh dinding dan pagar dipakai. Tiang, pohon, kanopi,
- * serta dekorasi kecil tetap dilewati agar jalan tidak tertutup collider.
+ * Pembatas pinggir jalan (fence, wall, guardrail, pagar, rambu, lampu) TIDAK
+ * dijadikan collider lagi, karena sering bikin mobil nyangkut/macet padahal
+ * jalanannya masih bisa dilewati. Mobil sendiri sudah dijaga tetap di aspal
+ * oleh `batasiKeJalan` di mobil.ts, sehingga tebing / area lebih tinggi dari
+ * jalan otomatis tidak bisa dinaiki.
+ *
+ * Konsistensi:
+ * - Badan bangunan tetap jadi collider.
+ * - Struktur pinggir jalan yang rendah dibiarkan bisa dilewati mobil.
  */
 const POLA_BANGUNAN =
-  /^(Rumah_Body|Ruko_Body|Masjid_Body|Masjid_Menara|Sekolah_(SD|SMP|SMA)_Body|RS_Main|Pos_Body|WMadura_Body|WMakan_Body|Mini_Body|SPBU_Office)[\d.]*$/i
-const POLA_STRUKTUR_RUTE =
-  /^cougarct\d+_DFF_(?:spg_wall1|wall\w*|drComplex1|wood01g|tool_store|toolwall1|fence55\w*|guardr\d*)[\w.]*_0$/i
+  /^(Rumah|Ruko|Masjid|Sekolah|RS|Pos|WMadura|WMakan|Mini|SPBU|Gedung|Toko|Bangunan)[\w.]*$/i
 
 const UKURAN_SEL = 16
 
@@ -65,22 +70,25 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   akar.traverse((objek) => {
     const mesh = objek as THREE.Mesh
     if (!mesh.isMesh || !mesh.geometry) return
-    if (!POLA_BANGUNAN.test(mesh.name) && !POLA_STRUKTUR_RUTE.test(mesh.name)) return
+    if (!POLA_BANGUNAN.test(mesh.name)) return
 
     mesh.geometry.computeBoundingBox()
     const kotakLokal = mesh.geometry.boundingBox
     if (!kotakLokal) return
 
     mesh.matrixWorld.decompose(posisi, rotasi, skala)
-    if (
-      Math.abs(skala.x - skala.y) > 0.01 ||
-      Math.abs(skala.x - skala.z) > 0.01
-    ) {
-      return
-    }
 
     const tengah = kotakLokal.getCenter(new THREE.Vector3())
     const ukuran = kotakLokal.getSize(new THREE.Vector3())
+    // Terapkan skala dunia ke ukuran collider agar objek dengan skala non-seragam
+    // tetap menjadi pembatas yang akurat (tidak diabaikan sepihak).
+    ukuran.x *= Math.abs(skala.x)
+    ukuran.y *= Math.abs(skala.y)
+    ukuran.z *= Math.abs(skala.z)
+    tengah.x *= skala.x
+    tengah.y *= skala.y
+    tengah.z *= skala.z
+
     if (ukuran.x < 0.4 || ukuran.z < 0.4) return
 
     const keDunia = mesh.matrixWorld.clone()

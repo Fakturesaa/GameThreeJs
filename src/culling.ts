@@ -6,7 +6,7 @@ export interface PengaturanCulling {
 }
 
 const pengaturanDefault: PengaturanCulling = {
-  jarakMaks: 1500,
+  jarakMaks: 5000,
   aktifkanFrustum: true,
 }
 
@@ -16,6 +16,7 @@ export class ManajerCulling {
   private matriksProyeksi = new THREE.Matrix4()
   private opsi: PengaturanCulling
   private frameCounter = 0
+  private worldPos = new THREE.Vector3()
 
   constructor(
     kamera: THREE.PerspectiveCamera,
@@ -58,7 +59,10 @@ export class ManajerCulling {
         return
       }
 
-      const jarak = objek.position.distanceTo(this.kamera.position)
+      // Gunakan posisi DUNIA (world position), bukan posisi lokal,
+      // agar objek yang dijauhi kamera tetap terdeteksi dengan benar.
+      objek.getWorldPosition(this.worldPos)
+      const jarak = this.worldPos.distanceTo(this.kamera.position)
       objek.visible = jarak <= this.opsi.jarakMaks
     })
   }

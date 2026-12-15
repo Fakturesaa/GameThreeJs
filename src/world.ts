@@ -72,7 +72,7 @@ export async function setupWorld(
   scene.fog = new THREE.Fog(WARNA_KABUT, 160, 1200)
 
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
 
   const langit = buatLangit()
   scene.add(langit)
@@ -89,16 +89,16 @@ export async function setupWorld(
 
   const matahari = new THREE.DirectionalLight(0xfff1d9, 2.6)
   matahari.castShadow = true
-  matahari.shadow.mapSize.set(4096, 4096)
+  matahari.shadow.mapSize.set(2048, 2048)
   matahari.shadow.bias = -0.00015
   matahari.shadow.normalBias = 0.05
   const kameraBayangan = matahari.shadow.camera
-  kameraBayangan.left = -90
-  kameraBayangan.right = 90
-  kameraBayangan.top = 90
-  kameraBayangan.bottom = -90
+  kameraBayangan.left = -55
+  kameraBayangan.right = 55
+  kameraBayangan.top = 55
+  kameraBayangan.bottom = -55
   kameraBayangan.near = 10
-  kameraBayangan.far = 420
+  kameraBayangan.far = 180
   matahari.shadow.camera.updateProjectionMatrix()
   scene.add(matahari)
   scene.add(matahari.target)
@@ -111,11 +111,15 @@ export async function setupWorld(
 
   const model = await muatLintasan(scene, manajer)
 
+  // Letakkan plane tanah di bawah titik TERENDAH model (dunia), bukan di
+  // model.position.y (yang berisi offset pergeseran dan bisa melayang di
+  // ketinggian tengah sehingga menembus keluar sebagai "danau hijau").
+  const kotakDunia = new THREE.Box3().setFromObject(model)
   const tanahMaterial = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
   tanahMaterial.color.setRGB(0.15, 0.36, 0.13, THREE.LinearSRGBColorSpace)
   const tanah = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), tanahMaterial)
   tanah.rotation.x = -Math.PI / 2
-  tanah.position.y = model.position.y - 0.06
+  tanah.position.y = kotakDunia.min.y - 0.5
   tanah.receiveShadow = true
   scene.add(tanah)
 
@@ -166,7 +170,9 @@ export function gabungkanModelStatis(model: THREE.Group): void {
   const daftarMesh: THREE.Mesh[] = []
   model.traverse((objek) => {
     const mesh = objek as THREE.Mesh
-    if (mesh.isMesh) daftarMesh.push(mesh)
+    // Lewati mesh yang sudah disembunyikan (mis. pembatas tepi jalan) agar
+    // tidak ikut tergabung dan muncul kembali.
+    if (mesh.isMesh && mesh.visible) daftarMesh.push(mesh)
   })
   if (daftarMesh.length <= 1) return
 
