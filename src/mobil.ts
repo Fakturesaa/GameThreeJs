@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { posisiDiJalur, type Lintasan } from './lintasan.ts'
+import { batasiKeJalan, posisiDiJalur, type Lintasan } from './lintasan.ts'
+import type { Tabrakan } from './tabrakan.ts'
 import { tingkatkanKualitasTekstur } from './world.ts'
 
 export interface KontrolMobil {
@@ -12,7 +13,7 @@ export interface KontrolMobil {
 export interface OpsiMobil {
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
-  tabrakan?: any
+  tabrakan?: Tabrakan
 }
 
 export async function setupMobil(
@@ -45,6 +46,7 @@ export async function setupMobil(
   const ukuranMobil = kotak2.getSize(new THREE.Vector3())
   const lebarMobil = Math.min(ukuranMobil.x, ukuranMobil.z)
   const radiusTabrakan = lebarMobil * 0.5 + 0.12
+  const sumbuTabrakan = Math.max(0, Math.max(ukuranMobil.x, ukuranMobil.z) * 0.5 - radiusTabrakan)
 
   const lampuRem: THREE.MeshStandardMaterial[] = []
   modelMobil.traverse((objek) => {
@@ -91,6 +93,7 @@ export async function setupMobil(
   let kecepatan = 0
   let inputBelok = 0
   let intensitasRem = 0.15
+  let tinggiMobil = spawn.posisi.y + 0.04
 
   const KECEPATAN_MAKS = 30
   const PERCEPATAN = 8
@@ -100,11 +103,11 @@ export async function setupMobil(
   const kameraTarget = new THREE.Vector3()
   const posisiKamera = new THREE.Vector3()
   const arahMaju = new THREE.Vector3()
-  const posisiPengungkapan = new THREE.Vector3(posX, lintasan.tinggi, posZ)
+  const posisiPengungkapan = new THREE.Vector3(posX, tinggiMobil, posZ)
   let kameraYaw = rotasiY
   let kameraSiap = false
 
-  mobil.position.set(posX, lintasan.tinggi, posZ)
+  mobil.position.set(posX, tinggiMobil, posZ)
   mobil.rotation.y = rotasiY
 
   function aturUlang() {
@@ -114,9 +117,10 @@ export async function setupMobil(
     rotasiY = Math.atan2(-titik.arah.x, -titik.arah.z)
     kecepatan = 0
     inputBelok = 0
+    tinggiMobil = titik.posisi.y + 0.04
     kameraYaw = rotasiY
     kameraSiap = false
-    mobil.position.set(posX, lintasan.tinggi, posZ)
+    mobil.position.set(posX, tinggiMobil, posZ)
     mobil.rotation.y = rotasiY
   }
 
@@ -152,11 +156,20 @@ export async function setupMobil(
       }
 
       arahMaju.set(-Math.sin(rotasiY), 0, -Math.cos(rotasiY))
+      const xLama = posX
+      const zLama = posZ
       let xBaru = posX + arahMaju.x * kecepatan * delta
       let zBaru = posZ + arahMaju.z * kecepatan * delta
 
       if (opsi.tabrakan) {
-        const hasil = opsi.tabrakan.selesaikan(xBaru, zBaru, radiusTabrakan, arahMaju.x, arahMaju.z)
+        const hasil = opsi.tabrakan.selesaikan(
+          xBaru,
+          zBaru,
+          radiusTabrakan,
+          arahMaju.x,
+          arahMaju.z,
+          sumbuTabrakan,
+        )
         if (hasil.menabrak) kecepatan *= 0.5
         posX = hasil.x
         posZ = hasil.z
@@ -165,7 +178,27 @@ export async function setupMobil(
         posZ = zBaru
       }
 
-      mobil.position.set(posX, lintasan.tinggi, posZ)
+      const posisiAman = batasiKeJalan(
+        lintasan,
+        posX,
+        posZ,
+        radiusTabrakan,
+        arahMaju.x,
+        arahMaju.z,
+        sumbuTabrakan,
+      )
+      if (posisiAman) {
+        posX = posisiAman.x
+        posZ = posisiAman.z
+        tinggiMobil = posisiAman.tinggi + 0.04
+      } else {
+        // Tolak langkah yang keluar dari aspal agar mobil tidak jatuh ke tanah.
+        posX = xLama
+        posZ = zLama
+        kecepatan *= Math.max(0, 1 - 10 * delta)
+      }
+
+      mobil.position.set(posX, tinggiMobil, posZ)
       mobil.rotation.y = rotasiY
       posisiPengungkapan.copy(mobil.position)
 
@@ -191,10 +224,10 @@ export async function setupMobil(
       // Kamera di BELAKANG mobil (sebalik arah kemudi)
       posisiKamera.set(
         posX + Math.sin(kameraYaw) * jarak,
-        lintasan.tinggi + tinggi,
+        tinggiMobil + tinggi,
         posZ + Math.cos(kameraYaw) * jarak,
       )
-      posisiKamera.y = Math.max(posisiKamera.y, lintasan.tinggi + 2.0)
+      posisiKamera.y = Math.max(posisiKamera.y, tinggiMobil + 2.0)
 
       if (kamera.position.lengthSq() === 0) kamera.position.copy(posisiKamera)
       else kamera.position.lerp(posisiKamera, delta * 8)
@@ -202,7 +235,7 @@ export async function setupMobil(
       // Target di DEPAN mobil (sebalik arah kamera)
       kameraTarget.set(
         posX - Math.sin(kameraYaw) * 1.5,
-        lintasan.tinggi + 0.9,
+        tinggiMobil + 0.9,
         posZ - Math.cos(kameraYaw) * 1.5,
       )
       kamera.lookAt(kameraTarget)

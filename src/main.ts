@@ -1,7 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { gabungkanModelStatis, setupWorld } from './world.ts'
-import { buatLintasan } from './lintasan.ts'
+import { bersihkanRumputDiJalan, buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
 import { ManajerCulling } from './culling.ts'
@@ -62,6 +62,7 @@ async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
 
   const lintasan = buatLintasan(dunia.model)
+  bersihkanRumputDiJalan(dunia.model, lintasan)
   const tabrakan = buatTabrakan(dunia.model)
   gabungkanModelStatis(dunia.model)
 
