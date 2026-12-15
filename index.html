@@ -22,6 +22,36 @@
       <small>km/jam</small>
     </div>
 
+    <button id="tombol-grafis" type="button" aria-controls="panel-grafis" aria-expanded="false">
+      Pengaturan
+    </button>
+
+    <section id="panel-grafis" aria-labelledby="judul-grafis" hidden>
+      <div class="panel-grafis-header">
+        <h2 id="judul-grafis">Pengaturan Grafis</h2>
+        <button id="tutup-grafis" type="button" aria-label="Tutup pengaturan">×</button>
+      </div>
+
+      <label class="opsi-grafis" for="kualitas-grafis">
+        Kualitas
+        <select id="kualitas-grafis">
+          <option value="rendah">Rendah</option>
+          <option value="sedang">Sedang</option>
+          <option value="tinggi" selected>Tinggi</option>
+        </select>
+      </label>
+
+      <label class="opsi-grafis opsi-centang" for="bayangan-grafis">
+        <span>Bayangan</span>
+        <input id="bayangan-grafis" type="checkbox" checked />
+      </label>
+
+      <label class="opsi-grafis" for="jarak-grafis">
+        <span>Jarak render <output id="nilai-jarak-grafis">800 m</output></span>
+        <input id="jarak-grafis" type="range" min="300" max="1500" step="100" value="800" />
+      </label>
+    </section>
+
     <div id="kontrol-sentuh">
       <div class="grup grup-kiri">
         <button type="button" data-kunci="a" aria-label="Belok kiri">◀</button>

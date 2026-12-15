@@ -1,6 +1,6 @@
 import './style.css'
 import * as THREE from 'three'
-import { gabungkanModelStatis, setupWorld } from './world.ts'
+import { gabungkanModelStatis, setupWorld, type Dunia } from './world.ts'
 import { bersihkanRumputDiJalan, buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
@@ -13,11 +13,20 @@ import {
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
 const elemenKecepatan = document.querySelector<HTMLSpanElement>('#kecepatan')
+const tombolGrafis = document.querySelector<HTMLButtonElement>('#tombol-grafis')
+const panelGrafis = document.querySelector<HTMLElement>('#panel-grafis')
+const tombolTutupGrafis = document.querySelector<HTMLButtonElement>('#tutup-grafis')
+const pilihanKualitas = document.querySelector<HTMLSelectElement>('#kualitas-grafis')
+const pilihanBayangan = document.querySelector<HTMLInputElement>('#bayangan-grafis')
+const pilihanJarak = document.querySelector<HTMLInputElement>('#jarak-grafis')
+const nilaiJarak = document.querySelector<HTMLOutputElement>('#nilai-jarak-grafis')
 
 if (!kanvas || !statusEl) {
   throw new Error('Elemen #game / #status tidak ada di index.html')
 }
 const statusTerjaga: HTMLParagraphElement = statusEl
+
+let skalaResolusi = 1
 
 const renderer = new THREE.WebGLRenderer({
   canvas: kanvas,
@@ -26,7 +35,7 @@ const renderer = new THREE.WebGLRenderer({
 })
 
 function terapkanPixelRatio(): void {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio * skalaResolusi, 2))
 }
 
 terapkanPixelRatio()
@@ -91,13 +100,13 @@ async function mulai(): Promise<void> {
     // Update view-dependent rendering
     renderTampilan.perbarui()
 
-    // Terapkan culling sebelum render
-    culling.terapkan(scene)
-
     // View-dependent rendering setiap 3 frame untuk menghemat CPU
     if (frame % 3 === 0 && PENGATURAN_OPTIMASI_DEFAULT.viewDependent) {
       renderTampilan.terapkanKeSemua(scene)
     }
+
+    // Terapkan culling setelah perubahan visibilitas agar jarak render tetap berlaku.
+    culling.terapkan(scene)
 
     frame++
 
