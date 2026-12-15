@@ -4,6 +4,11 @@ import { gabungkanModelStatis, setupWorld } from './world.ts'
 import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
+import { ManajerCulling } from './culling.ts'
+import {
+  PengaturanRenderBergantungTampilan,
+  PENGATURAN_OPTIMASI_DEFAULT,
+} from './optimasi.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
@@ -47,6 +52,12 @@ manajer.onProgress = (_url, terMuuat, total) => {
   }
 }
 
+// Manajer culling untuk mengoptimalkan render
+const culling = new ManajerCulling(kamera, { jarakMaks: 800 })
+
+// View-dependent rendering untuk mengatur visibilitas berdasarkan kamera
+const renderTampilan = new PengaturanRenderBergantungTampilan(kamera)
+
 async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
 
@@ -54,19 +65,40 @@ async function mulai(): Promise<void> {
   const tabrakan = buatTabrakan(dunia.model)
   gabungkanModelStatis(dunia.model)
 
-  const mobil = await setupMobil(scene, lintasan, { renderer, manajer, tabrakan })
+  const mobil = await setupMobil(scene, lintasan, {
+    renderer,
+    manajer,
+    tabrakan,
+  })
+
+  // Aktifkan frustum culling untuk semua objek dalam scene
+  culling.aktifkanUntukSemua(scene)
 
   const km = lintasan.panjang / 1000
   statusTerjaga.textContent =
     `Jalur ${lintasan.panjang.toFixed(0)} m (${km.toFixed(2)} km) - ` +
     `lebar ${lintasan.lebar.toFixed(1)} m`
 
+  let frame = 0
   let kmhTerakhir = -1
   renderer.setAnimationLoop(() => {
     const delta = Math.min(jam.getDelta(), 0.05)
 
     mobil.update(delta, kamera)
     dunia.perbaruiMatahari(mobil.posisi)
+
+    // Update view-dependent rendering
+    renderTampilan.perbarui()
+
+    // Terapkan culling sebelum render
+    culling.terapkan(scene)
+
+    // View-dependent rendering setiap 3 frame untuk menghemat CPU
+    if (frame % 3 === 0 && PENGATURAN_OPTIMASI_DEFAULT.viewDependent) {
+      renderTampilan.terapkanKeSemua(scene)
+    }
+
+    frame++
 
     if (elemenKecepatan) {
       const kmh = Math.round(Math.abs(mobil.kecepatan) * 3.6)
