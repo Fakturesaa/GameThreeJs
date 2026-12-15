@@ -14,7 +14,6 @@ export class ManajerCulling {
   private kamera: THREE.PerspectiveCamera
   private frustum = new THREE.Frustum()
   private matriksProyeksi = new THREE.Matrix4()
-  private pusatObjek = new THREE.Vector3()
   private opsi: PengaturanCulling
   private frameCounter = 0
 
@@ -59,11 +58,7 @@ export class ManajerCulling {
         return
       }
 
-      const mesh = objek as THREE.Mesh
-      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
-      mesh.updateWorldMatrix(true, false)
-      this.pusatObjek.copy(mesh.geometry.boundingSphere!.center).applyMatrix4(mesh.matrixWorld)
-      const jarak = this.pusatObjek.distanceTo(this.kamera.position)
+      const jarak = objek.position.distanceTo(this.kamera.position)
       objek.visible = jarak <= this.opsi.jarakMaks
     })
   }
