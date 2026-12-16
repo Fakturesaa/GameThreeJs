@@ -26,12 +26,15 @@ export interface KontrolMobil {
   drift: DataDrift
   pilihLintasan: (jalur: Lintasan, tabrakan: Tabrakan, bolehDemo: boolean) => void
   mulaiGameplay: (showcase: boolean) => void
+  jeda: (aktif: boolean) => void
+  kembaliKeLobi: () => void
   mulaiSinematik: () => void
   akhiriSinematik: () => void
   aturUlang: () => void
 }
 
 export interface OpsiMobil {
+  saatReset?: () => void
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
   tabrakan?: Tabrakan
@@ -260,6 +263,7 @@ export async function setupMobil(
   }
 
   function aturUlang(): void {
+    opsi.saatReset?.()
     const titik = posisiDiJalur(lintasan)
     posX = titik.posisi.x
     posZ = titik.posisi.z
@@ -350,6 +354,11 @@ export async function setupMobil(
     const tekanTombol = (e: PointerEvent): void => {
       e.preventDefault()
       if (!gameplayAktif) return
+      if (kunci === 'r') {
+        if (modeSinematik) mulaiSinematik()
+        else aturUlang()
+        return
+      }
       tombol.add(kunci)
       el.classList.add('aktif')
       if (modeSinematik) akhiriSinematik()
@@ -610,6 +619,21 @@ export async function setupMobil(
     },
     posisi: posisiPengungkapan,
     drift: dataDrift,
+    jeda(aktif) {
+      gameplayAktif = !aktif
+      tombol.clear()
+      document.querySelectorAll('#kontrol-sentuh .aktif').forEach(el => el.classList.remove('aktif'))
+    },
+    kembaliKeLobi() {
+      gameplayAktif = false
+      modeSinematik = false
+      waktuDemo = U_MULAI * DURASI_DEMO
+      jedaGelap = lapisan = 0
+      aturUlang()
+      Object.assign(dataDrift, {
+        kecepatan: 0, gigi: 1, sudut: 0, sedangDrift: false, sinematik: false, kegelapan: 0,
+      })
+    },
     pilihLintasan(jalur, tabrakan, bolehDemo): void {
       if (gameplayAktif) return
       lintasan = jalur
