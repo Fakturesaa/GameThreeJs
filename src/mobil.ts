@@ -313,6 +313,14 @@ export async function setupMobil(
       if (modeSinematik) mulaiSinematik()
       else aturUlang()
     }
+    // F1 untuk toggle tutorial controls
+    if (e.key === 'F1' || e.key === 'F2') {
+      e.preventDefault()
+      const tutorialOverlay = document.querySelector<HTMLElement>('#tutorial-overlay')
+      if (tutorialOverlay) {
+        tutorialOverlay.style.display = tutorialOverlay.style.display === 'none' ? 'block' : 'none'
+      }
+    }
   })
   window.addEventListener('keyup', (e) => tombol.delete(e.key.toLowerCase()))
   window.addEventListener('blur', () => tombol.clear())
@@ -514,9 +522,9 @@ export async function setupMobil(
         : Math.abs(inputBelok) > 0.08
           ? -signNonZero(inputBelok)
           : 0
-    const jarak = modeSinematik ? 5.75 - driftFactor * 0.45 : 6.4 - driftFactor * 0.35
-    const tinggi = modeSinematik ? 2.4 + speedFactor * 0.16 : 2.8 + speedFactor * 0.22
-    const geserDalam = (modeSinematik ? 2.0 : 1.8) * sisiDalam
+    const jarak = modeSinematik ? 3.0 - driftFactor * 0.45 : 3.2 - driftFactor * 0.35
+    const tinggi = modeSinematik ? 3.0 + speedFactor * 0.16 : 3.5 + speedFactor * 0.22
+    const geserDalam = (modeSinematik ? 1.2 : 1.0) * sisiDalam
 
     posisiKamera.set(
       posX - fx * jarak + rx * geserDalam,
@@ -526,9 +534,9 @@ export async function setupMobil(
     posisiKamera.y = Math.max(posisiKamera.y, tinggiJalan + 1.8)
 
     kameraTarget.set(
-      posX + fx * 2.1,
-      tinggiJalan + 1.8,
-      posZ + fz * 2.1,
+      posX + fx * 1.4,
+      tinggiJalan + 1.2,
+      posZ + fz * 1.4,
     )
 
     if (!kameraSiap) {

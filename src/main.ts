@@ -183,7 +183,7 @@ manajer.onProgress = (_url, terMuuat, total) => {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Referensi HUD                                                              */
+/*  Referensi HUD & Speedometer                                              */
 /* -------------------------------------------------------------------------- */
 
 const hud = {
@@ -200,6 +200,37 @@ const hud = {
   skorPanel: document.querySelector<HTMLDivElement>('#skor-panel'),
   transisi: document.querySelector<HTMLDivElement>('#transisi'),
   pemuatan: document.querySelector<HTMLDivElement>('#pemuatan'),
+  // Speedometer elements
+  speedometerNeedle: document.querySelector<HTMLElement>('#speedometer-needle'),
+  speedometerReading: document.querySelector<HTMLElement>('#speedometer-reading'),
+}
+
+function updateSpeedometer(kmh: number): void {
+  // Convert speed to needle rotation: 0 km/h = -120°, 240 km/h = 120°
+  const maxSpeed = 240
+  const clampedSpeed = Math.min(kmh, maxSpeed)
+  const normalizedSpeed = clampedSpeed / maxSpeed
+  const angle = -120 + (normalizedSpeed * 240)
+  
+  if (hud.speedometerNeedle) {
+    // Smooth animation with easing
+    const currentTransform = hud.speedometerNeedle.style.transform
+    const currentAngle = currentTransform ? 
+      parseInt(currentTransform.match(/rotate\(([-\d.]+)deg\)/)?.[1] || "-120") : -120
+    
+    // Small easing for smoother movement
+    const smoothedAngle = currentAngle + (angle - currentAngle) * 0.3
+    hud.speedometerNeedle.style.transform = `rotate(${smoothedAngle}deg)`
+  }
+  
+  if (hud.speedometerReading) {
+    // Color change based on speed
+    let color = "var(--teks)"
+    if (kmh > 120) color = "var(--aksen-panas)"
+    else if (kmh > 60) color = "var(--aksen)"
+    
+    hud.speedometerReading.innerHTML = `<span style="color: ${color}">${Math.round(kmh)}</span><small>km/h</small>`
+  }
 }
 
 function formatSkor(nilai: number): string {
@@ -211,6 +242,9 @@ function perbaruiHud(
 ): void {
   const kmh = Math.round(data.kecepatan)
   const sudut = Math.round(data.sudut)
+
+  // Update speedometer
+  updateSpeedometer(kmh)
 
   if (hud.skorAngka) hud.skorAngka.textContent = formatSkor(data.skor)
   if (hud.kombinasi) hud.kombinasi.textContent = `x${data.kombinasi.toFixed(1)}`
