@@ -11,14 +11,19 @@ interface SegitigaJalan {
   luas: number
 }
 
-export interface Lintasan {
+interface Permukaan {
   segitiga: SegitigaJalan[]
   sel: Map<string, number[]>
+}
+
+export interface Lintasan extends Permukaan {
+  gravel?: Permukaan
   posisiAwal: THREE.Vector3
   arahAwal: THREE.Vector3
   panjang: number
   lebar: number
   tinggi: number
+  batasFisik?: boolean
 }
 
 export interface PosisiDiJalan {
@@ -74,13 +79,7 @@ function tambahSegitiga(
   })
 }
 
-export function buatLintasan(akar: THREE.Object3D): Lintasan {
-  akar.updateMatrixWorld(true)
-  const daftarJalan = meshJalan(akar)
-  if (daftarJalan.length === 0) {
-    throw new Error('Mesh jalan tidak ditemukan di ArenaDrift.glb')
-  }
-
+function indeksPermukaan(daftarJalan: THREE.Mesh[]) {
   const segitiga: SegitigaJalan[] = []
   const titikA = new THREE.Vector3()
   const titikB = new THREE.Vector3()
@@ -137,6 +136,14 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
     }
   }
 
+  return { segitiga, sel, segitigaAwal, luasTotal, tinggiTertimbang }
+}
+
+export function buatLintasan(akar: THREE.Object3D): Lintasan {
+  akar.updateMatrixWorld(true)
+  const daftarJalan = meshJalan(akar)
+  if (!daftarJalan.length) throw new Error('Mesh aspal tidak ditemukan pada lintasan')
+  const { segitiga, sel, segitigaAwal, luasTotal, tinggiTertimbang } = indeksPermukaan(daftarJalan)
   const posisiAwal = segitigaAwal.a.clone().add(segitigaAwal.b).add(segitigaAwal.c).multiplyScalar(1 / 3)
   const sisi = [
     segitigaAwal.b.clone().sub(segitigaAwal.a),
@@ -154,6 +161,19 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
     panjang: luasTotal / LEBAR_JALAN_PERKIRAAN,
     lebar: LEBAR_JALAN_PERKIRAAN,
     tinggi: tinggiTertimbang / luasTotal,
+  }
+
+  const aspal = daftarJalan.find(mesh => mesh.name === 'Main_Asphalt')
+  if (aspal?.userData.width_m && aspal.userData.length_m) {
+    // Grid Teluk Selatan dalam koordinat GLB, sebelum model dipusatkan.
+    lintasan.lebar = aspal.userData.width_m
+    lintasan.panjang = aspal.userData.length_m
+    lintasan.posisiAwal.set(74, 0, 255.71646).applyMatrix4(akar.matrixWorld)
+    lintasan.arahAwal.set(1, 0, 0).transformDirection(akar.matrixWorld)
+    lintasan.batasFisik = true
+    const gravel = akar.getObjectByName('Gravel_Traps')
+    if (gravel instanceof THREE.Mesh) lintasan.gravel = indeksPermukaan([gravel])
+    return lintasan
   }
 
   // Cari titik awal yang cukup lebar agar bodi mobil langsung berada di aspal.
@@ -245,14 +265,14 @@ function titikTerdekatPadaSisi(
 }
 
 export function cariPermukaanJalan(
-  lintasan: Lintasan,
+  lintasan: Permukaan,
   x: number,
   z: number,
   jarakMaks: number,
 ): (PosisiDiJalan & { jarak: number }) | null {
   const ix = Math.floor(x / UKURAN_SEL)
   const iz = Math.floor(z / UKURAN_SEL)
-  const radiusSel = Math.ceil(jarakMaks / UKURAN_SEL) + 1
+  const radiusSel = Math.ceil(jarakMaks / UKURAN_SEL)
   const sudahDilihat = new Set<number>()
   const jarakMaks2 = jarakMaks * jarakMaks
   let terbaik: (PosisiDiJalan & { jarak: number }) | null = null
@@ -273,6 +293,8 @@ export function cariPermukaanJalan(
         if (sudahDilihat.has(indeks)) continue
         sudahDilihat.add(indeks)
         const t = lintasan.segitiga[indeks]
+        if (x < t.minX - jarakMaks || x > t.maxX + jarakMaks ||
+            z < t.minZ - jarakMaks || z > t.maxZ + jarakMaks) continue
         const penyebut = (t.b.z - t.c.z) * (t.a.x - t.c.x) + (t.c.x - t.b.x) * (t.a.z - t.c.z)
         if (Math.abs(penyebut) < 1e-10) continue
         const wa = ((t.b.z - t.c.z) * (x - t.c.x) + (t.c.x - t.b.x) * (z - t.c.z)) / penyebut
@@ -283,6 +305,7 @@ export function cariPermukaanJalan(
           uji(x, z, wa * t.a.y + wb * t.b.y + wc * t.c.y)
           continue
         }
+        if (jarakMaks === 0) continue
 
         const sisi = [
           titikTerdekatPadaSisi(x, z, t.a, t.b),
@@ -301,7 +324,7 @@ export function cariPermukaanJalan(
   return terbaik
 }
 
-/** Menahan seluruh tapak mobil di permukaan jalan dan mengikuti tinggi aspal. */
+/** Pertahankan gerak sejajar tepi saat roda melewati garis aspal. */
 export function batasiKeJalan(
   lintasan: Lintasan,
   x: number,
@@ -311,6 +334,8 @@ export function batasiKeJalan(
   arahZ: number,
   sumbu: number,
 ): PosisiDiJalan | null {
+  if (lintasan.batasFisik) return { x, z, tinggi: lintasan.tinggi }
+
   const toleransiSambungan = 0.35
   const pusat = cariPermukaanJalan(lintasan, x, z, toleransiSambungan)
   if (!pusat) return null

@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
-import { gabungkanModelStatis, setupWorld } from './world.ts'
+import { gabungkanModelStatis, muatLintasan, setupWorld, type Peta } from './world.ts'
 import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
@@ -17,7 +17,6 @@ const statusEl = document.querySelector<HTMLParagraphElement>('#status')
 if (!kanvas || !statusEl) {
   throw new Error('Elemen #game / #status tidak ada di index.html')
 }
-const statusTerjaga: HTMLParagraphElement = statusEl
 
 const renderer = new THREE.WebGLRenderer({
   canvas: kanvas,
@@ -32,30 +31,12 @@ const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-graf
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
 const menuAwal = document.querySelector<HTMLElement>('#menu-awal')
-let modeLobi: 'showcase' | 'manual' = 'showcase'
-let aktifkanGameplay: (() => void) | null = null
-document.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((kartu) => {
-  kartu.addEventListener('click', () => {
-    modeLobi = kartu.dataset.mode === 'manual' ? 'manual' : 'showcase'
-    document.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((item) => {
-      const aktif = item === kartu
-      item.classList.toggle('aktif', aktif)
-      item.setAttribute('aria-pressed', String(aktif))
-    })
-  })
-})
-document.querySelector<HTMLButtonElement>('#mulai-arena')?.addEventListener('click', () => {
-  aktifkanGameplay?.()
-  if (modeLobi === 'manual') {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }))
-  }
-  menuAwal?.classList.add('tutup')
-})
+const tombolMulai = document.querySelector<HTMLButtonElement>('#mulai-arena')!
+const kartuPeta = document.querySelectorAll<HTMLButtonElement>('[data-peta]')
+const sesi = document.querySelector<HTMLSelectElement>('#sesi')!
+const statusPeta = document.querySelector<HTMLElement>('#status-peta')!
 document.querySelector<HTMLButtonElement>('#buka-pengaturan')?.addEventListener('click', () => {
-  const panel = document.querySelector<HTMLDivElement>('#panel-grafik')
-  const tombol = document.querySelector<HTMLButtonElement>('#tombol-grafik')
-  if (panel) panel.hidden = false
-  tombol?.setAttribute('aria-expanded', 'true')
+  tombolGrafik?.click()
 })
 
 let komposer: EffectComposer | null = null
@@ -304,23 +285,73 @@ function perbaruiHud(
   if (hud.transisi) hud.transisi.style.opacity = data.kegelapan.toFixed(3)
 }
 
+function siapkanPeta(model: THREE.Group) {
+  const lintasan = buatLintasan(model)
+  const tabrakan = buatTabrakan(model)
+  gabungkanModelStatis(model)
+  return { model, lintasan, tabrakan }
+}
+
 async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
   renderer.shadowMap.enabled = bayanganGrafik?.checked ?? true
 
-  const lintasan = buatLintasan(dunia.model)
-  const tabrakan = buatTabrakan(dunia.model)
-  gabungkanModelStatis(dunia.model)
-
-  const mobil = await setupMobil(scene, lintasan, {
+  const arena = siapkanPeta(dunia.model)
+  let aktif = arena
+  let teluk: Promise<typeof arena> | undefined
+  const mobil = await setupMobil(scene, arena.lintasan, {
     renderer,
     manajer,
-    tabrakan,
+    tabrakan: arena.tabrakan,
   })
-  aktifkanGameplay = mobil.mulaiGameplay
-
-  statusTerjaga.textContent =
-    `Jalur ${lintasan.panjang.toFixed(0)} m · lebar ${lintasan.lebar.toFixed(1)} m`
+  let pilihan: Peta = 'arena'
+  async function pilihPeta(peta: Peta) {
+    pilihan = peta
+    tombolMulai.disabled = true
+    sesi.options[1].disabled = peta === 'teluk'
+    if (peta === 'teluk') sesi.value = 'manual'
+    kartuPeta.forEach(kartu => {
+      const dipilih = kartu.dataset.peta === peta
+      kartu.classList.toggle('aktif', dipilih)
+      kartu.setAttribute('aria-pressed', String(dipilih))
+    })
+    statusPeta.textContent = ''
+    let berikut = arena
+    if (peta === 'teluk') {
+      statusPeta.textContent = 'Memuat Sirkuit Teluk Selatan…'
+      try {
+        teluk ??= muatLintasan('teluk').then(siapkanPeta)
+        berikut = await teluk
+      } catch (error) {
+        teluk = undefined
+        if (pilihan === peta) statusPeta.textContent = 'Gagal memuat sirkuit. Klik kartunya untuk mencoba lagi.'
+        console.error(error)
+        return
+      }
+    }
+    // Abaikan hasil muat lama jika pemain sudah memilih lintasan lain.
+    if (pilihan !== peta) return
+    if (aktif !== berikut) {
+      scene.remove(aktif.model)
+      scene.add(berikut.model)
+      aktif = berikut
+      mobil.pilihLintasan(aktif.lintasan, aktif.tabrakan, peta === 'arena')
+    }
+    statusPeta.textContent = ''
+    tombolMulai.disabled = false
+  }
+  kartuPeta.forEach(kartu => kartu.addEventListener('click', () => {
+    void pilihPeta(kartu.dataset.peta === 'teluk' ? 'teluk' : 'arena')
+  }))
+  await pilihPeta('arena')
+  tombolMulai.addEventListener('click', () => {
+    mobil.mulaiGameplay(sesi.value === 'showcase')
+    if (panelGrafik) panelGrafik.hidden = true
+    tombolGrafik?.setAttribute('aria-expanded', 'false')
+    menuAwal?.classList.add('tutup')
+    menuAwal?.setAttribute('inert', '')
+    document.body.classList.add('bermain')
+  }, { once: true })
 
   // Tampilkan HUD dan singkirkan layar pemuatan setelah aset siap.
   hud.pemuatan?.classList.add('selesai')
@@ -336,7 +367,7 @@ async function mulai(): Promise<void> {
     waktu += delta
 
     mobil.update(delta, kamera)
-    tabrakan.perbarui(delta)
+    aktif.tabrakan.perbarui(delta)
     dunia.perbaruiMatahari(mobil.posisi)
 
     const data = mobil.drift

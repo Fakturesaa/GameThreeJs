@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { buatPagarSirkuit } from './pagar.ts'
 
 // GLTFLoader membuang titik pada nama node: "Pembatas_Arena.001" -> "Pembatas_Arena001".
 // Karena itu pemisah yang diterima harus "_", ".", atau digit langsung.
@@ -36,6 +37,7 @@ export interface HasilTabrakan {
   x: number
   z: number
   menabrak: boolean
+  normal?: THREE.Vector2
 }
 
 export interface Tabrakan {
@@ -63,6 +65,7 @@ function kunciSel(ix: number, iz: number): number {
 
 export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   akar.updateMatrixWorld(true)
+  if (akar.getObjectByName('Guardrails_Left')) return buatPagarSirkuit(akar)
 
   const penghalang: Penghalang[] = []
   const animasiJungkir: AnimasiJungkir[] = []
