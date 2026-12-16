@@ -233,8 +233,8 @@ export class AsapBan {
     data.aktif = true
     data.umur = 0
     data.durasi = 1.7 + Math.random() * 1.35
-    data.skalaAwal = 0.42 + Math.random() * 0.4
-    data.skalaAkhir = 2.1 + Math.random() * 1.7
+    data.skalaAwal = 0.5 + Math.random() * 0.48
+    data.skalaAkhir = 2.5 + Math.random() * 2
     data.kekuatan = kekuatan
     data.material.map = this.tekstur[Math.floor(Math.random() * this.tekstur.length)]
     data.material.opacity = 0
@@ -282,7 +282,7 @@ export class AsapBan {
         const jarakKamera = Math.sqrt(data.sprite.position.distanceToSquared(kamera))
         fadeKamera = THREE.MathUtils.smoothstep(jarakKamera, 2.2, 6.2)
       }
-      data.material.opacity = data.kekuatan * muncul * memudar * 0.56 * fadeKamera
+      data.material.opacity = data.kekuatan * muncul * memudar * 0.72 * fadeKamera
 
       data.sprite.position.addScaledVector(data.kecepatan, delta)
       data.kecepatan.multiplyScalar(Math.max(0, 1 - 0.55 * delta))

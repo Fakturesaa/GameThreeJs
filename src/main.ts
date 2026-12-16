@@ -206,17 +206,17 @@ const hud = {
 }
 
 function updateSpeedometer(kmh: number): void {
-  // Convert speed to needle rotation: 0 km/h = -120°, 240 km/h = 120°
+  // Skala bergerak dari kiri bawah, melewati atas, lalu berakhir di kanan bawah.
   const maxSpeed = 240
   const clampedSpeed = Math.min(kmh, maxSpeed)
   const normalizedSpeed = clampedSpeed / maxSpeed
-  const angle = -120 + (normalizedSpeed * 240)
+  const angle = 150 + (normalizedSpeed * 240)
   
   if (hud.speedometerNeedle) {
     // Smooth animation with easing
     const currentTransform = hud.speedometerNeedle.style.transform
     const currentAngle = currentTransform ? 
-      parseInt(currentTransform.match(/rotate\(([-\d.]+)deg\)/)?.[1] || "-120") : -120
+      parseInt(currentTransform.match(/rotate\(([-\d.]+)deg\)/)?.[1] || "150") : 150
     
     // Small easing for smoother movement
     const smoothedAngle = currentAngle + (angle - currentAngle) * 0.3
