@@ -1,0 +1,320 @@
+import * as THREE from 'three'
+import type { KontrolMobil } from './mobil.ts'
+import type { ModeSesi } from './jenis.ts'
+import type { Peta } from './world.ts'
+import type { Lintasan } from './lintasan.ts'
+import type { Gerbang, HasilJalur } from './jalur.ts'
+import { Balapan, formatWaktuBalap, type StatusBalapan } from './balapan.ts'
+import { Armada } from './lawan.ts'
+import { Minimap } from './minimap.ts'
+import { pasangGarasi } from './garasi.ts'
+import { RuangDaring } from './daring.ts'
+
+const NAMA: Record<ModeSesi, string> = {
+  manual: 'Free Drive', showcase: 'Drift Showcase', time: 'Time Attack',
+  drift: 'Drift Challenge', lawan: 'Balap AI', duel: 'Duel', daring: 'Multiplayer',
+}
+const DESKRIPSI: Partial<Record<ModeSesi, string>> = {
+  manual: 'Jelajahi lintasan dan latihan drift tanpa lawan.',
+  showcase: 'Demo drift sinematik di Arena. Tekan WASD untuk mengambil alih.',
+  time: '3 lap di Teluk Selatan. Lewati checkpoint berurutan dan kejar rekor lap beserta ghost-mu.',
+  drift: '90 detik untuk mengumpulkan poin. Pertahankan sudut dan combo untuk mencapai target.',
+  lawan: '3 lap melawan 3 pembalap AI di Sirkuit Teluk Selatan.',
+  daring: 'Balapan 2–4 pemain. Masukkan kode room yang sama; host memulai bersama. Server harus aktif.',
+}
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const teks = (id: string, value: string) => { const target = el(id); if (target.textContent !== value) target.textContent = value }
+
+export function pasangSesi(opsi: {
+  scene: THREE.Scene; mobil: KontrolMobil; kamera: THREE.PerspectiveCamera
+  peta: () => Peta; lintasan: () => Lintasan; jalur: () => HasilJalur
+  pilihPeta: (peta: Peta) => Promise<void>
+}) {
+  const { scene, mobil, kamera } = opsi
+  const menu = el('menu-awal')
+  const pilihan = el<HTMLSelectElement>('sesi')
+  const tombolMulai = el<HTMLButtonElement>('mulai-arena')
+  for (const mode of ['time', 'drift', 'lawan', 'daring'] as ModeSesi[]) pilihan.add(new Option(NAMA[mode], mode))
+  const info = document.createElement('div')
+  info.innerHTML = '<p id="deskripsi-sesi"></p><label id="pilihan-room" hidden>Kode room <input id="kode-room" value="ARENA" maxlength="8" pattern="[A-Za-z0-9]{3,8}" autocomplete="off" /><small>Buka alamat game yang sama di perangkat lain pada jaringan yang sama.</small></label>'
+  pilihan.parentElement!.after(info)
+  const lapisan = document.createElement('div')
+  lapisan.id = 'fitur-sesi'
+  lapisan.innerHTML = `
+    <div id="hud-sesi">
+      <div id="panel-balap" class="panel-race">
+        <div class="race-top"><b id="lap-sesi">LAP 1 / 3</b><span id="cp-sesi">CP 1 / 8</span></div>
+        <strong id="timer-sesi">0:00.00</strong><small id="rekor-sesi">BEST —</small>
+        <p id="target-sesi"></p><ol id="peringkat-sesi"></ol>
+      </div>
+      <figure id="panel-minimap"><canvas id="minimap" aria-label="Peta lintasan dan posisi mobil"></canvas><figcaption id="judul-minimap">LINTASAN</figcaption></figure>
+      <div id="panel-rpm" class="panel-race"><b id="gigi-sesi">1</b><div><span id="rpm-sesi">880 RPM</span><div class="meter-rpm"><i id="isi-rpm"></i></div><small id="kamera-sesi">AUTO · KEJAR</small></div></div>
+      <div id="aksi-sesi"><button id="kamera-berikut" title="Ganti kamera (V)">KAMERA · V</button><button id="jeda-sesi" title="Jeda (Esc)">JEDA · ESC</button></div>
+      <div id="pesan-sesi" role="status"></div>
+    </div>
+    <section id="menu-jeda" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Menu jeda" hidden>
+      <div class="kartu-sesi"><small>PIT STOP</small><h2>Jeda sejenak</h2><p id="teks-jeda"></p>
+        <button id="lanjut-sesi" class="menu-start">LANJUTKAN</button>
+        <button id="ulang-sesi" class="menu-settings">ULANGI SESI</button>
+        <button id="garasi-jeda" class="menu-settings">GARASI</button>
+        <button id="grafik-jeda" class="menu-settings">PENGATURAN GRAFIK</button>
+        <button id="lobi-sesi" class="menu-settings">KEMBALI KE LOBI</button>
+        <p class="petunjuk-sesi">WASD / panah: mengemudi · Space: rem tangan<br>Q / E: gigi manual · V: kamera · R: kembali ke checkpoint<br>Esc: jeda · F1: bantuan</p>
+      </div>
+    </section>
+    <section id="hasil-sesi" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Hasil sesi" hidden>
+      <div class="kartu-sesi"><small>SESSION COMPLETE</small><h2 id="judul-hasil"></h2><p id="detail-hasil"></p><ol id="peringkat-hasil"></ol>
+        <button id="ulang-hasil" class="menu-start">COBA LAGI</button><button id="lobi-hasil" class="menu-settings">KEMBALI KE LOBI</button></div>
+    </section>
+    <section id="lobi-room" class="overlay-sesi" role="dialog" aria-label="Room multiplayer" hidden>
+      <div class="kartu-sesi"><small>MULTIPLAYER · TELUK SELATAN</small><h2 id="judul-room"></h2><p id="anggota-room"></p><p id="pesan-room"></p>
+        <button id="mulai-room" class="menu-start">MULAI BALAP BERSAMA</button><button id="keluar-room" class="menu-settings">KELUAR ROOM</button></div>
+    </section>`
+  document.body.append(lapisan)
+  const balapan = new Balapan(scene)
+  balapan.sembunyikan()
+  const armada = new Armada()
+  const daring = new RuangDaring(scene)
+  const minimap = new Minimap(el<HTMLCanvasElement>('minimap'))
+  const garasi = pasangGarasi(document.querySelector<HTMLElement>('.menu-actions')!, spek => {
+    mobil.terapkanSpek(spek)
+    garasi.terapkanTampilan(document.querySelector<HTMLElement>('.menu-car')!)
+  })
+  mobil.terapkanSpek(garasi.spek())
+  const audio = document.createElement('label')
+  audio.textContent = 'Volume mesin'
+  const volume = document.createElement('input')
+  volume.type = 'range'; volume.min = '0'; volume.max = '1'; volume.step = '0.05'; volume.value = '0.5'
+  volume.setAttribute('aria-label', 'Volume mesin')
+  try { volume.value = localStorage.getItem('drift-volume') ?? '0.5' } catch { /* Opsional. */ }
+  mobil.setVolume(Number(volume.value))
+  volume.addEventListener('input', () => {
+    mobil.setVolume(Number(volume.value))
+    try { localStorage.setItem('drift-volume', volume.value) } catch { /* Opsional. */ }
+  })
+  audio.append(volume)
+  el('panel-grafik').append(audio)
+  garasi.terapkanTampilan(document.querySelector<HTMLElement>('.menu-car')!)
+  let mode: ModeSesi = 'manual'
+  let aktif = false, jeda = false, sibuk = false, menunggu = false
+  let status: StatusBalapan | null = null
+  let gerbang: Gerbang[] = []
+  let jalur = opsi.jalur()
+  let intervalHud = 0
+  let mulaiDaringAt = 0
+  let hasilDitampilkan = false
+  let jamNyata = performance.now()
+
+  pilihan.addEventListener('change', () => {
+    const dipilih = pilihan.value as ModeSesi
+    teks('deskripsi-sesi', DESKRIPSI[dipilih] ?? '')
+    el('pilihan-room').hidden = dipilih !== 'daring'
+    tombolMulai.querySelector('span')!.textContent = dipilih === 'daring' ? 'MASUK ROOM' : 'MULAI SESI'
+    if (['time', 'lawan', 'daring'].includes(dipilih) && opsi.peta() !== 'teluk') void opsi.pilihPeta('teluk')
+  })
+  pilihan.dispatchEvent(new Event('change'))
+
+  function tutupOverlay(): void {
+    for (const id of ['menu-jeda', 'hasil-sesi', 'lobi-room']) el(id).hidden = true
+    el('tutorial-overlay').style.display = 'none'
+    el('panel-grafik').hidden = true
+  }
+  function kembali(): void {
+    aktif = false; jeda = false; menunggu = false; status = null
+    daring.putus(); armada.bersihkan(scene); balapan.sembunyikan()
+    mobil.kembaliKeLobi()
+    tutupOverlay()
+    document.body.classList.remove('bermain', 'sesi-jeda')
+    menu.classList.remove('tutup'); menu.removeAttribute('inert')
+    tombolMulai.disabled = false
+    tombolMulai.focus()
+  }
+  function aturJeda(value: boolean): void {
+    if (!aktif || status?.selesai || menunggu) return
+    jeda = value
+    el('menu-jeda').hidden = !jeda
+    document.body.classList.toggle('sesi-jeda', jeda)
+    teks('teks-jeda', mode === 'daring' ? 'Mobilmu berhenti. Balapan dan pemain lain tetap berjalan.' : 'Waktu, mobil, dan lawan berhenti selama jeda.')
+    el('ulang-sesi').hidden = mode === 'daring'
+    el('garasi-jeda').hidden = mode !== 'manual' && mode !== 'showcase'
+    if (jeda) el('lanjut-sesi').focus()
+  }
+  function mulaiPenghitung(hitung = 3): void {
+    const p = mobil.snapshot()
+    balapan.mulai(mode, p.x, p.z, hitung)
+    status = balapan.perbarui(0, p.x, p.y, p.z, p.rot, mobil.drift.skor, [], true)
+  }
+  async function mulaiSesi(): Promise<void> {
+    if (sibuk) return
+    sibuk = true
+    tombolMulai.disabled = true
+    try {
+      mode = pilihan.value as ModeSesi
+      if (['time', 'lawan', 'daring'].includes(mode) && opsi.peta() !== 'teluk') await opsi.pilihPeta('teluk')
+      if (['time', 'lawan', 'daring'].includes(mode) && !opsi.lintasan().batasFisik) throw new Error('Sirkuit belum siap. Pilih ulang Sirkuit Teluk Selatan.')
+      aktif = false
+      daring.putus(); armada.bersihkan(scene)
+      mobil.kembaliKeLobi()
+      mobil.terapkanSpek(garasi.spek())
+      mobil.aturIzinSinematik(mode === 'showcase' || (mode === 'manual' && opsi.peta() === 'arena'))
+      jalur = opsi.jalur()
+      gerbang = balapan.muat(opsi.peta(), jalur, opsi.lintasan().lebar)
+      if (['time', 'lawan', 'daring'].includes(mode)) {
+        const t = jalur.titik[0]
+        mobil.pindah(t.x + t.dx * 3, t.z + t.dz * 3, Math.atan2(-t.dx, -t.dz))
+      }
+      if (mode === 'lawan') await armada.siapkan(scene, 3, jalur)
+      if (mode === 'time') await armada.siapkanHantu(scene)
+      if (mode === 'daring') {
+        await daring.sambung(el<HTMLInputElement>('kode-room').value, garasi.spek().nama, garasi.spek().cat)
+        mulaiDaringAt = 0
+      }
+      jeda = false; menunggu = mode === 'daring'
+      hasilDitampilkan = false
+      jamNyata = performance.now()
+      tutupOverlay()
+      mobil.mulaiGameplay(mode === 'showcase')
+      mulaiPenghitung()
+      aktif = true
+      menu.classList.add('tutup'); menu.setAttribute('inert', '')
+      document.body.classList.add('bermain')
+      document.body.classList.remove('sesi-jeda')
+      el('panel-balap').hidden = mode === 'manual' || mode === 'showcase'
+      el('lobi-room').hidden = !menunggu
+      teks('judul-room', 'ROOM ' + el<HTMLInputElement>('kode-room').value.toUpperCase())
+      el('jeda-sesi').focus()
+    } catch (error) {
+      kembali()
+      teks('status-peta', mode === 'daring' ? 'Gagal masuk room. Pastikan npm run server aktif. ' + String(error) : String(error))
+    } finally { sibuk = false; tombolMulai.disabled = false }
+  }
+  daring.onMulai = at => {
+    if (!aktif || !menunggu || mulaiDaringAt === at) return
+    mulaiDaringAt = at
+    const index = Math.max(0, daring.lobi.players.findIndex(p => p.id === daring.id))
+    const t = jalur.titik[0]
+    const lane = index % 2 === 0 ? -2 : 2
+    const behind = 3 - Math.floor(index / 2) * 6
+    mobil.pindah(t.x + t.dx * behind - t.dz * lane, t.z + t.dz * behind + t.dx * lane, Math.atan2(-t.dx, -t.dz))
+    menunggu = false
+    el('lobi-room').hidden = true
+    mulaiPenghitung(Math.max(0, (at - Date.now()) / 1000))
+  }
+  mobil.aturPenanganReset(() => {
+    if (mode === 'manual' || mode === 'showcase') return false
+    if (status?.selesai || menunggu || (status?.hitung ?? 0) > 0) return true
+    const spawn = balapan.respawn()
+    if (spawn) { mobil.pindah(spawn.x, spawn.z, spawn.arah); balapan.teleport(spawn.x, spawn.z) }
+    return true
+  })
+  tombolMulai.addEventListener('click', () => { void mulaiSesi() })
+  for (const id of ['lobi-sesi', 'lobi-hasil', 'keluar-room']) el(id).addEventListener('click', kembali)
+  for (const id of ['ulang-sesi', 'ulang-hasil']) el(id).addEventListener('click', () => { void mulaiSesi() })
+  el('lanjut-sesi').addEventListener('click', () => aturJeda(false))
+  el('jeda-sesi').addEventListener('click', () => aturJeda(true))
+  el('kamera-berikut').addEventListener('click', () => mobil.gantiKamera())
+  el('garasi-jeda').addEventListener('click', () => garasi.buka())
+  el('grafik-jeda').addEventListener('click', () => el('tombol-grafik').click())
+  el('mulai-room').addEventListener('click', () => { void daring.mulai().catch(e => teks('pesan-room', String(e))) })
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !el('panel-garasi').hidden) { el('garasi-tutup').click(); return }
+    if (!aktif || (e.target instanceof HTMLElement && e.target.matches('input,select,textarea'))) return
+    if (e.key === 'Escape') { e.preventDefault(); aturJeda(!jeda) }
+    if (e.key === 'F1' || e.key === 'F2') {
+      e.preventDefault(); e.stopImmediatePropagation()
+      const buka = el('tutorial-overlay').style.display !== 'block'
+      aturJeda(buka)
+      el('tutorial-overlay').style.display = buka ? 'block' : 'none'
+    }
+  }, true)
+  window.addEventListener('blur', () => { if (mode !== 'daring') aturJeda(true) })
+  window.addEventListener('beforeunload', () => daring.putus())
+  window.setInterval(() => {
+    if (!aktif || mode !== 'daring' || !document.hidden || !status) return
+    const kamu = status.peserta.find(p => p.nama === 'KAMU')!
+    daring.kirim(mobil.snapshot(), kamu.lap, kamu.cp, kamu.jarak)
+  }, 1000)
+
+  function peringkat(id: string, data: StatusBalapan): void {
+    const daftar = el(id)
+    daftar.replaceChildren(...data.peserta.map((p, i) => {
+      const item = document.createElement('li')
+      item.textContent = (i + 1) + '. ' + p.nama + ' · Lap ' + Math.min(3, p.lap + 1)
+      item.classList.toggle('pemain', p.nama === 'KAMU')
+      return item
+    }))
+  }
+  function hasil(data: StatusBalapan): void {
+    teks('judul-hasil', data.pesan)
+    let detail = 'Waktu sesi ' + formatWaktuBalap(data.waktuSesi) + ' · Best lap ' + (data.waktuTerbaik ? formatWaktuBalap(data.waktuTerbaik) : '—')
+    if (mode === 'drift') {
+      const key = 'drift-arena-skor:' + opsi.peta()
+      let best = Math.round(data.skor)
+      try { best = Math.max(best, Number(localStorage.getItem(key)) || 0); localStorage.setItem(key, String(best)) } catch { /* Opsional. */ }
+      detail = 'Skor ' + Math.round(data.skor).toLocaleString() + ' / ' + data.target.toLocaleString() + ' · Rekor ' + best.toLocaleString()
+    }
+    teks('detail-hasil', detail)
+    peringkat('peringkat-hasil', data)
+    el('peringkat-hasil').hidden = !['lawan', 'daring'].includes(mode)
+    el('ulang-hasil').hidden = mode === 'daring'
+    el('hasil-sesi').hidden = false
+    el('lobi-hasil').focus()
+  }
+  return {
+    update(dt: number): void {
+      const langkahNyata = Math.max(0, (performance.now() - jamNyata) / 1000)
+      jamNyata = performance.now()
+      if (!aktif) { mobil.update(dt, kamera); return }
+      const selesaiLama = status?.selesai ?? false
+      const beku = menunggu || selesaiLama || (jeda && mode !== 'daring')
+      const hitung = (status?.hitung ?? 0) > 0
+      mobil.setJeda(beku || hitung || jeda)
+      mobil.update(dt, kamera)
+      const p = mobil.snapshot()
+      const peserta = mode === 'lawan' ? armada.perbarui(dt, jalur, gerbang, p, beku || hitung) : mode === 'daring' ? daring.peserta() : []
+      if (mode === 'lawan' && !beku && !hitung) armada.dorongPemain(p, mobil.dorong)
+      if (mode === 'daring' && daring.pemenang) balapan.akhiri()
+      status = balapan.perbarui(mode === 'daring' ? langkahNyata : dt, p.x, p.y, p.z, p.rot, mobil.drift.skor, peserta, beku)
+      if (mode === 'time') armada.taruhHantu(hitung || status.selesai ? null : balapan.hantuSaat(status.waktuLap))
+      if (mode === 'daring') {
+        daring.perbarui(dt)
+        const kamu = status.peserta.find(x => x.nama === 'KAMU')!
+        daring.kirim(p, kamu.lap, kamu.cp, kamu.jarak)
+        if (menunggu) {
+          teks('anggota-room', daring.lobi.players.map(p => p.nama + (p.id === daring.lobi.host ? ' (HOST)' : '')).join(' · '))
+          el<HTMLButtonElement>('mulai-room').disabled = daring.id !== daring.lobi.host || daring.lobi.players.length < 2
+          teks('pesan-room', daring.pesan || (daring.id === daring.lobi.host ? 'Minimal 2 pemain. Mulai ketika semua siap.' : 'Menunggu host memulai balapan.'))
+        }
+      }
+      if (status.selesai && !hasilDitampilkan && (mode !== 'daring' || daring.pemenang)) {
+        if (mode === 'daring' && daring.pemenang) status.pesan = daring.pemenang.id === daring.id ? 'KAMU MENANG' : daring.pemenang.nama + ' MENANG'
+        hasil(status)
+        hasilDitampilkan = true
+      }
+      intervalHud += dt
+      if (intervalHud >= 0.08) {
+        intervalHud = 0
+        const checkpoints = ['time', 'lawan', 'daring'].includes(mode) ? gerbang : []
+        minimap.gambar(jalur, p, checkpoints, status.cp - 1, mode === 'lawan' ? armada.titik() : mode === 'daring' ? daring.titik() : [])
+        peringkat('peringkat-sesi', status)
+      }
+    },
+    gambarHud(): void {
+      if (!aktif || !status) return
+      teks('mode-teks', NAMA[mode])
+      teks('gigi-sesi', mobil.drift.namaGigi)
+      teks('rpm-sesi', Math.round(mobil.drift.rpm) + ' RPM')
+      teks('kamera-sesi', mobil.drift.transmisi.toUpperCase() + ' · ' + mobil.drift.kamera.toUpperCase())
+      el('isi-rpm').style.width = Math.min(100, mobil.drift.rpm / 76) + '%'
+      el('panel-rpm').classList.toggle('redline', mobil.drift.rpm > 6900)
+      teks('judul-minimap', opsi.peta() === 'teluk' ? 'TELUK SELATAN' : 'ARENA DRIFT')
+      teks('lap-sesi', mode === 'drift' ? 'DRIFT CHALLENGE' : 'LAP ' + status.lap + ' / ' + status.lapTotal)
+      teks('cp-sesi', mode === 'drift' ? '90 DETIK' : 'CP ' + status.cp + ' / ' + status.cpTotal)
+      teks('timer-sesi', formatWaktuBalap(mode === 'drift' ? status.sisa : status.waktuLap))
+      teks('rekor-sesi', mode === 'drift' ? 'SKOR ' + Math.round(status.skor).toLocaleString() : 'BEST ' + (status.waktuTerbaik ? formatWaktuBalap(status.waktuTerbaik) : '—'))
+      teks('target-sesi', mode === 'drift' ? 'Target ' + status.target.toLocaleString() + ' poin' : 'Lewati gerbang kuning sesuai urutan')
+      el('peringkat-sesi').hidden = !['lawan', 'daring'].includes(mode)
+      teks('pesan-sesi', status.hitung > 0 && !menunggu ? String(Math.ceil(status.hitung)) : mode === 'daring' && daring.pesan ? daring.pesan : '')
+    },
+  }
+}

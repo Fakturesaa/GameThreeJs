@@ -382,21 +382,6 @@
   <div id="vignette"></div>
 
   <div id="lapisan-hud">
-    <section id="hud-sirkuit" aria-label="Teluk Selatan" hidden>
-      <div class="peta-sirkuit">
-        <div class="judul-sirkuit">TELUK SELATAN <span>4 KM</span></div>
-        <canvas id="minimap" width="480" height="280" aria-label="Lintasan dan posisi mobil"></canvas>
-        <div class="tujuan-lap"><span id="tujuan-lap">START</span><strong id="jarak-lap"></strong></div>
-      </div>
-      <div class="panel-lap">
-        <div class="judul-sirkuit"><b id="nomor-lap">LAP 01</b><span id="jumlah-cp">CP 0/8</span></div>
-        <div id="waktu-lap" role="timer">00:00.000</div>
-        <div id="progres-lap" aria-hidden="true"></div>
-        <div class="catatan-lap">Terbaik <b id="rekor-lap">--:--.---</b></div>
-        <div class="catatan-lap">Terakhir <b id="akhir-lap">--:--.---</b></div>
-      </div>
-      <div id="pesan-lap" role="status"></div>
-    </section>
     <div id="hud-atas">
       <div id="merek">
         <div class="lencana">DA</div>
@@ -539,18 +524,7 @@
     </div>
   </div>
 
-  <dialog id="menu-jeda" aria-labelledby="judul-jeda">
-    <div class="label-jeda"><span aria-hidden="true">Ⅱ</span> DRIFT ARENA</div>
-    <h2 id="judul-jeda">Balapan dijeda</h2>
-    <form method="dialog">
-      <button value="lanjut" autofocus>Lanjutkan <span aria-hidden="true">▶</span></button>
-      <button value="lobi">Kembali ke Lobi <span aria-hidden="true">↩</span></button>
-    </form>
-    <p>Kembali ke lobi akan mengakhiri sesi ini.</p>
-  </dialog>
-
   <div id="pengaturan-grafik">
-    <button id="tombol-jeda" aria-haspopup="dialog" aria-controls="menu-jeda" aria-keyshortcuts="Escape" title="Jeda (Esc)"><span aria-hidden="true">Ⅱ</span> Menu</button>
     <button id="tombol-grafik" aria-expanded="false">⚙ Graphics</button>
     <div id="panel-grafik" hidden>
       <h2>Graphics Settings</h2>
