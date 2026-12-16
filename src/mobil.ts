@@ -54,6 +54,7 @@ export interface OpsiMobil {
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
   tabrakan?: Tabrakan
+  saatReset?: () => void
   utama?: boolean
   izinSinematik?: boolean
   kontrol?: {
@@ -803,7 +804,16 @@ export async function setupMobil(
         mobil.position.set(posX, tinggiMobil, posZ)
         mobil.rotation.y = rotasiY
         posisiPengungkapan.copy(mobil.position)
-        perbaruiKamera(0, kamera)
+        // Sudut tiga perempat untuk pratinjau. Sisakan bidang khusus pemilih lintasan.
+        const potret = kamera.aspect < 1 && window.innerWidth <= 740
+        const sudut = rotasiY + .94
+        const jarak = potret ? Math.max(7, 5.8 / kamera.aspect) : Math.max(6.6, 10.8 / kamera.aspect)
+        kamera.position.set(posX + Math.sin(sudut)*jarak, tinggiJalan + 2.35, posZ + Math.cos(sudut)*jarak)
+        kamera.lookAt(posX, tinggiJalan + .85, posZ)
+        const setengah = kamera.position.distanceTo(mobil.position) * Math.tan(THREE.MathUtils.degToRad(kamera.fov/2))
+        if (potret) kamera.translateY(-setengah * .49)
+        else kamera.translateX(-setengah * kamera.aspect * .41)
+        kameraSiap = false
         return
       }
       waktuAnimasi += dt

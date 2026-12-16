@@ -34,7 +34,11 @@ export function pasangSesi(opsi: {
   const menu = el('menu-awal')
   const pilihan = el<HTMLSelectElement>('sesi')
   const tombolMulai = el<HTMLButtonElement>('mulai-arena')
-  for (const mode of ['time', 'drift', 'lawan', 'daring'] as ModeSesi[]) pilihan.add(new Option(NAMA[mode], mode))
+  for (const mode of ['time', 'drift', 'lawan', 'daring'] as ModeSesi[]) {
+    const item = new Option(NAMA[mode], mode)
+    item.hidden = mode !== 'drift' && opsi.peta() === 'arena'
+    pilihan.add(item)
+  }
   const info = document.createElement('div')
   info.innerHTML = '<p id="deskripsi-sesi"></p><label id="pilihan-room" hidden>Kode room <input id="kode-room" value="ARENA" maxlength="8" pattern="[A-Za-z0-9]{3,8}" autocomplete="off" /><small>Buka alamat game yang sama di perangkat lain pada jaringan yang sama.</small></label>'
   pilihan.parentElement!.after(info)
@@ -109,7 +113,7 @@ export function pasangSesi(opsi: {
     const dipilih = pilihan.value as ModeSesi
     teks('deskripsi-sesi', DESKRIPSI[dipilih] ?? '')
     el('pilihan-room').hidden = dipilih !== 'daring'
-    tombolMulai.querySelector('span')!.textContent = dipilih === 'daring' ? 'MASUK ROOM' : 'MULAI SESI'
+    tombolMulai.querySelector('span')!.textContent = dipilih === 'daring' ? 'Masuk room' : dipilih === 'showcase' ? 'Tonton drift' : 'Mulai balap'
     if (['time', 'lawan', 'daring'].includes(dipilih) && opsi.peta() !== 'teluk') void opsi.pilihPeta('teluk')
   })
   pilihan.dispatchEvent(new Event('change'))
@@ -117,7 +121,7 @@ export function pasangSesi(opsi: {
   function tutupOverlay(): void {
     for (const id of ['menu-jeda', 'hasil-sesi', 'lobi-room']) el(id).hidden = true
     el('tutorial-overlay').style.display = 'none'
-    el('panel-grafik').hidden = true
+    el<HTMLDialogElement>('panel-grafik').close()
   }
   function kembali(): void {
     aktif = false; jeda = false; menunggu = false; status = null
@@ -125,6 +129,7 @@ export function pasangSesi(opsi: {
     mobil.kembaliKeLobi()
     tutupOverlay()
     document.body.classList.remove('bermain', 'sesi-jeda')
+    delete document.body.dataset.mode
     menu.classList.remove('tutup'); menu.removeAttribute('inert')
     tombolMulai.disabled = false
     tombolMulai.focus()
@@ -178,11 +183,12 @@ export function pasangSesi(opsi: {
       aktif = true
       menu.classList.add('tutup'); menu.setAttribute('inert', '')
       document.body.classList.add('bermain')
+      document.body.dataset.mode = mode
       document.body.classList.remove('sesi-jeda')
       el('panel-balap').hidden = mode === 'manual' || mode === 'showcase'
       el('lobi-room').hidden = !menunggu
       teks('judul-room', 'ROOM ' + el<HTMLInputElement>('kode-room').value.toUpperCase())
-      el('jeda-sesi').focus()
+      if (menunggu) el('keluar-room').focus()
     } catch (error) {
       kembali()
       teks('status-peta', mode === 'daring' ? 'Gagal masuk room. Pastikan npm run server aktif. ' + String(error) : String(error))
@@ -214,9 +220,10 @@ export function pasangSesi(opsi: {
   el('jeda-sesi').addEventListener('click', () => aturJeda(true))
   el('kamera-berikut').addEventListener('click', () => mobil.gantiKamera())
   el('garasi-jeda').addEventListener('click', () => garasi.buka())
-  el('grafik-jeda').addEventListener('click', () => el('tombol-grafik').click())
+  el('grafik-jeda').addEventListener('click', () => el<HTMLDialogElement>('panel-grafik').showModal())
   el('mulai-room').addEventListener('click', () => { void daring.mulai().catch(e => teks('pesan-room', String(e))) })
   window.addEventListener('keydown', e => {
+    if (el<HTMLDialogElement>('panel-grafik').open) return
     if (e.key === 'Escape' && !el('panel-garasi').hidden) { el('garasi-tutup').click(); return }
     if (!aktif || (e.target instanceof HTMLElement && e.target.matches('input,select,textarea'))) return
     if (e.key === 'Escape') { e.preventDefault(); aturJeda(!jeda) }

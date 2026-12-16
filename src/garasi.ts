@@ -183,8 +183,8 @@ export function pasangGarasi(
   tombol.type = 'button'
   tombol.id = 'buka-garasi'
   tombol.className = 'menu-settings'
-  tombol.textContent = 'GARASI'
-  jangkar.appendChild(tombol)
+  tombol.textContent = 'Garasi'
+  jangkar.prepend(tombol)
   tombol.addEventListener('click', () => {
     isiForm()
     panel.hidden = false
@@ -197,7 +197,7 @@ export function pasangGarasi(
     terapkanTampilan: (el) => {
       const judul = el.querySelector('b')
       const spec = el.querySelector('.car-spec')
-      if (judul) judul.textContent = spek.nama + ' ///'
+      if (judul) judul.textContent = spek.nama
       if (spec) {
         const mesinLabel = spek.mesin === 'turbo' ? 'TURBO' : spek.mesin === 'sport' ? 'SPORT' : 'STD'
         spec.innerHTML = `${mesinLabel} <b>·</b> ${spek.transmisi === 'manual' ? 'MANUAL' : 'AUTO'} <b>·</b> ${spek.ban.toUpperCase()}`
