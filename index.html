@@ -5,14 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d0b0a" />
-    <meta name="description" content="Game berkendara 3D di desa virtual dengan Three.js" />
-    <title>Mini Slow Roads - Lintasan 3D (Three.js + TypeScript)</title>
+    <meta name="description" content="Game drift 3D di arena aspal persegi dengan Three.js" />
+    <title>Arena Drift 3D</title>
   </head>
   <body>
     <canvas id="game"></canvas>
 
     <div id="hud">
-      <h1>Lintasan Sirkuit</h1>
+      <h1>Arena Drift</h1>
       <p id="status" aria-live="polite">Memuat lintasan…</p>
       <p id="petunjuk">WASD / tombol layar: berkendara · Spasi: rem tangan · R: kembali ke lintasan</p>
     </div>
@@ -21,6 +21,51 @@
       <span id="kecepatan">0</span>
       <small>km/jam</small>
     </div>
+
+    <div id="aksi-tampilan">
+      <button id="ganti-kamera" type="button" aria-label="Ganti sudut kamera">
+        <span aria-hidden="true">◉</span><span class="label-kamera">Belakang</span>
+      </button>
+      <button id="buka-pengaturan" type="button" aria-expanded="false" aria-controls="panel-grafik">
+        <span aria-hidden="true">⚙</span> Grafik
+      </button>
+    </div>
+    <section id="panel-grafik" aria-labelledby="judul-pengaturan-grafik" hidden>
+      <header class="panel-grafik-header">
+        <div>
+          <p class="panel-kicker">PENGATURAN</p>
+          <h2 id="judul-pengaturan-grafik">Grafik</h2>
+        </div>
+        <button id="tutup-pengaturan" class="tombol-ikon" type="button" aria-label="Tutup pengaturan grafik">×</button>
+      </header>
+
+      <label class="kontrol-grafik" for="preset-grafik">
+        <span>Preset kualitas</span>
+        <select id="preset-grafik">
+          <option value="rendah">Rendah</option>
+          <option value="seimbang" selected>Seimbang</option>
+          <option value="tinggi">Tinggi</option>
+          <option value="kustom">Kustom</option>
+        </select>
+      </label>
+
+      <label class="kontrol-grafik" for="skala-resolusi">
+        <span>Skala resolusi <output id="nilai-resolusi" for="skala-resolusi">80%</output></span>
+        <input id="skala-resolusi" type="range" min="50" max="100" step="5" value="80" />
+        <small>Lebih rendah meningkatkan performa.</small>
+      </label>
+
+      <label class="kontrol-grafik" for="kualitas-bayangan">
+        <span>Bayangan</span>
+        <select id="kualitas-bayangan">
+          <option value="mati">Mati</option>
+          <option value="rendah" selected>Rendah</option>
+          <option value="tinggi">Tinggi</option>
+        </select>
+      </label>
+
+      <button id="reset-grafik" class="tombol-reset" type="button">Pulihkan pengaturan awal</button>
+    </section>
 
     <div id="kontrol-sentuh">
       <div class="grup grup-kiri">

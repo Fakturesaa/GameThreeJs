@@ -1,15 +1,7 @@
 import * as THREE from 'three'
 
-/**
- * Nama mesh bangunan yang harus memblokir mobil.
- *
- * Pada aset RuteJalan, mesh dinding dan pagar dipakai. Tiang, pohon, kanopi,
- * serta dekorasi kecil tetap dilewati agar jalan tidak tertutup collider.
- */
-const POLA_BANGUNAN =
-  /^(Rumah_Body|Ruko_Body|Masjid_Body|Masjid_Menara|Sekolah_(SD|SMP|SMA)_Body|RS_Main|Pos_Body|WMadura_Body|WMakan_Body|Mini_Body|SPBU_Office)[\d.]*$/i
-const POLA_STRUKTUR_RUTE =
-  /^cougarct\d+_DFF_(?:spg_wall1|wall\w*|drComplex1|wood01g|tool_store|toolwall1|fence55\w*|guardr\d*)[\w.]*_0$/i
+/** Mesh pembatas arena yang bisa ditabrak mobil. */
+const POLA_PEMBATAS_ARENA = /^Pembatas_Arena/i
 
 const UKURAN_SEL = 16
 
@@ -22,6 +14,17 @@ interface Penghalang {
   tengah: THREE.Vector3
   /** Setengah ukuran kotak pada ruang lokal mesh. */
   setengah: THREE.Vector3
+  aktif: boolean
+  objekTumbang?: THREE.Object3D
+}
+
+interface AnimasiTumbang {
+  objek: THREE.Object3D
+  awalX: number
+  awalZ: number
+  akhirX: number
+  akhirZ: number
+  waktu: number
 }
 
 export interface HasilTabrakan {
@@ -45,6 +48,7 @@ export interface Tabrakan {
     arahZ: number,
     sumbu: number,
   ) => HasilTabrakan
+  perbarui: (delta: number) => void
 }
 
 function kunciSel(ix: number, iz: number): number {
@@ -56,6 +60,7 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   akar.updateMatrixWorld(true)
 
   const penghalang: Penghalang[] = []
+  const animasiTumbang: AnimasiTumbang[] = []
   const sel = new Map<number, number[]>()
   const kotakDunia = new THREE.Box3()
   const skala = new THREE.Vector3()
@@ -65,7 +70,7 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   akar.traverse((objek) => {
     const mesh = objek as THREE.Mesh
     if (!mesh.isMesh || !mesh.geometry) return
-    if (!POLA_BANGUNAN.test(mesh.name) && !POLA_STRUKTUR_RUTE.test(mesh.name)) return
+    if (!POLA_PEMBATAS_ARENA.test(mesh.name)) return
 
     mesh.geometry.computeBoundingBox()
     const kotakLokal = mesh.geometry.boundingBox
@@ -89,6 +94,11 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
       keDunia,
       tengah,
       setengah: ukuran.multiplyScalar(0.5),
+      aktif: true,
+      objekTumbang: mesh.parent && (
+        mesh.parent.userData.runtuhSaatDitabrak ||
+        mesh.parent.name.startsWith('Pembatas_Dinamis_Arena')
+      ) ? mesh.parent : undefined,
     }
     const indeks = penghalang.push(data) - 1
 
@@ -109,9 +119,33 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
 
   const titikLokal = new THREE.Vector3()
   const titikDunia = new THREE.Vector3()
+  const posisiObjek = new THREE.Vector3()
   const dorongan = new THREE.Vector3()
   const kunjungan = new Int32Array(penghalang.length)
   let cap = 0
+
+  function mulaiTumbang(p: Penghalang, px: number, pz: number): void {
+    const objek = p.objekTumbang
+    if (!objek || !p.aktif) return
+
+    p.aktif = false
+    objek.getWorldPosition(posisiObjek)
+    const arahX = posisiObjek.x - px
+    const arahZ = posisiObjek.z - pz
+    let akhirX = 0
+    let akhirZ = 0
+    if (Math.abs(arahX) > Math.abs(arahZ)) akhirZ = arahX > 0 ? -1.25 : 1.25
+    else akhirX = arahZ > 0 ? 1.25 : -1.25
+
+    animasiTumbang.push({
+      objek,
+      awalX: objek.rotation.x,
+      awalZ: objek.rotation.z,
+      akhirX,
+      akhirZ,
+      waktu: 0,
+    })
+  }
 
   function dorongLingkaran(px: number, pz: number, radius: number, hasil: THREE.Vector3): boolean {
     const ix = Math.floor(px / UKURAN_SEL)
@@ -131,6 +165,7 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
           kunjungan[indeks] = cap
 
           const p = penghalang[indeks]
+          if (!p.aktif) continue
           titikLokal.set(px, 0, pz).applyMatrix4(p.keLokal)
 
           const lx = titikLokal.x - p.tengah.x
@@ -147,6 +182,8 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
             titikLokal.z = p.tengah.z + Math.sign(lz || 1) * batasZ
           }
 
+          mulaiTumbang(p, px, pz)
+
           titikDunia.copy(titikLokal).applyMatrix4(p.keDunia)
           hasil.x += titikDunia.x - px
           hasil.z += titikDunia.z - pz
@@ -159,6 +196,15 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   }
 
   return {
+    perbarui(delta): void {
+      for (const animasi of animasiTumbang) {
+        animasi.waktu = Math.min(animasi.waktu + delta, 0.28)
+        const t = animasi.waktu / 0.28
+        const halus = t * t * (3 - 2 * t)
+        animasi.objek.rotation.x = THREE.MathUtils.lerp(animasi.awalX, animasi.akhirX, halus)
+        animasi.objek.rotation.z = THREE.MathUtils.lerp(animasi.awalZ, animasi.akhirZ, halus)
+      }
+    },
     selesaikan(x, z, radius, arahX, arahZ, sumbu): HasilTabrakan {
       let px = x
       let pz = z

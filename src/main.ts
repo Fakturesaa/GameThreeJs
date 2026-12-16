@@ -1,7 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { gabungkanModelStatis, setupWorld } from './world.ts'
-import { bersihkanRumputDiJalan, buatLintasan } from './lintasan.ts'
+import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
 import { ManajerCulling } from './culling.ts'
@@ -9,6 +9,7 @@ import {
   PengaturanRenderBergantungTampilan,
   PENGATURAN_OPTIMASI_DEFAULT,
 } from './optimasi.ts'
+import { PengelolaPengaturanGrafik } from './pengaturan-grafik.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
@@ -26,11 +27,10 @@ const renderer = new THREE.WebGLRenderer({
 })
 
 function terapkanPixelRatio(): void {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  pengaturanGrafik.terapkanResolusi()
 }
 
-terapkanPixelRatio()
-renderer.setSize(window.innerWidth, window.innerHeight)
+const pengaturanGrafik = new PengelolaPengaturanGrafik(renderer)
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.05
@@ -60,9 +60,9 @@ const renderTampilan = new PengaturanRenderBergantungTampilan(kamera)
 
 async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
+  pengaturanGrafik.hubungkanDunia(scene)
 
   const lintasan = buatLintasan(dunia.model)
-  bersihkanRumputDiJalan(dunia.model, lintasan)
   const tabrakan = buatTabrakan(dunia.model)
   gabungkanModelStatis(dunia.model)
 
@@ -75,10 +75,8 @@ async function mulai(): Promise<void> {
   // Aktifkan frustum culling untuk semua objek dalam scene
   culling.aktifkanUntukSemua(scene)
 
-  const km = lintasan.panjang / 1000
   statusTerjaga.textContent =
-    `Jalur ${lintasan.panjang.toFixed(0)} m (${km.toFixed(2)} km) - ` +
-    `lebar ${lintasan.lebar.toFixed(1)} m`
+    `Arena drift ${dunia.ukuranArena} × ${dunia.ukuranArena} m - lapangan aspal persegi`
 
   let frame = 0
   let kmhTerakhir = -1
@@ -86,6 +84,7 @@ async function mulai(): Promise<void> {
     const delta = Math.min(jam.getDelta(), 0.05)
 
     mobil.update(delta, kamera)
+    tabrakan.perbarui(delta)
     dunia.perbaruiMatahari(mobil.posisi)
 
     // Update view-dependent rendering
@@ -117,7 +116,6 @@ window.addEventListener('resize', () => {
   kamera.aspect = window.innerWidth / window.innerHeight
   kamera.updateProjectionMatrix()
   terapkanPixelRatio()
-  renderer.setSize(window.innerWidth, window.innerHeight)
 })
 
 mulai().catch((galat: unknown) => {

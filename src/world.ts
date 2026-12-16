@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-/** Aset utama desa dan jalan yang dipakai game. */
-export const BERKAS_LINTASAN = '/assets/RuteJalan.glb'
+const BERKAS_ARENA = '/assets/ArenaDrift.glb'
+const UKURAN_ARENA = 300
 
 const WARNA_KABUT = new THREE.Color(0xcfe0ef)
 const WARNA_LANGIT_ATAS = new THREE.Color(0x2f6fbd)
@@ -13,7 +13,20 @@ const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput/i
 
 export interface Dunia {
   model: THREE.Group
+  ukuranArena: number
   perbaruiMatahari: (target: THREE.Vector3) => void
+}
+
+function termasukObjekDinamis(objek: THREE.Object3D): boolean {
+  let sekarang: THREE.Object3D | null = objek
+  while (sekarang) {
+    if (
+      sekarang.userData.runtuhSaatDitabrak ||
+      sekarang.name.startsWith('Pembatas_Dinamis_Arena')
+    ) return true
+    sekarang = sekarang.parent
+  }
+  return false
 }
 
 function buatLangit(): THREE.Mesh {
@@ -28,33 +41,33 @@ function buatLangit(): THREE.Mesh {
       warnaMatahari: { value: WARNA_MATAHARI },
       arahMatahari: { value: ARAH_MATAHARI },
     },
-    vertexShader: /* glsl */ `
-      varying vec3 vArah;
-      void main() {
-        vArah = position;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 warnaAtas;
-      uniform vec3 warnaHorizon;
-      uniform vec3 warnaBawah;
-      uniform vec3 warnaMatahari;
-      uniform vec3 arahMatahari;
-      varying vec3 vArah;
-      void main() {
-        vec3 arah = normalize(vArah);
-        vec3 warna = arah.y >= 0.0
-          ? mix(warnaHorizon, warnaAtas, pow(arah.y, 0.32))
-          : mix(warnaHorizon, warnaBawah, pow(-arah.y, 0.6));
-        float d = max(dot(arah, normalize(arahMatahari)), 0.0);
-        warna += warnaMatahari * (pow(d, 900.0) * 2.4 + pow(d, 10.0) * 0.14);
-        gl_FragColor = vec4(warna, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
+    vertexShader: [
+      'varying vec3 vArah;',
+      'void main() {',
+      '  vArah = position;',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+      '  gl_Position = projectionMatrix * mv;',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform vec3 warnaAtas;',
+      'uniform vec3 warnaHorizon;',
+      'uniform vec3 warnaBawah;',
+      'uniform vec3 warnaMatahari;',
+      'uniform vec3 arahMatahari;',
+      'varying vec3 vArah;',
+      'void main() {',
+      '  vec3 arah = normalize(vArah);',
+      '  vec3 warna = arah.y >= 0.0',
+      '    ? mix(warnaHorizon, warnaAtas, pow(arah.y, 0.32))',
+      '    : mix(warnaHorizon, warnaBawah, pow(-arah.y, 0.6));',
+      '  float d = max(dot(arah, normalize(arahMatahari)), 0.0);',
+      '  warna += warnaMatahari * (pow(d, 900.0) * 2.4 + pow(d, 10.0) * 0.14);',
+      '  gl_FragColor = vec4(warna, 1.0);',
+      '  #include <tonemapping_fragment>',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
   })
   const langit = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), material)
   langit.name = 'Langit'
@@ -109,53 +122,34 @@ export async function setupWorld(
     matahari.target.updateMatrixWorld()
   }
 
-  const model = await muatLintasan(scene, manajer)
+  const model = await muatArena(scene, manajer)
 
   const tanahMaterial = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
   tanahMaterial.color.setRGB(0.15, 0.36, 0.13, THREE.LinearSRGBColorSpace)
   const tanah = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), tanahMaterial)
   tanah.rotation.x = -Math.PI / 2
-  tanah.position.y = model.position.y - 0.06
+  tanah.position.y = -0.06
   tanah.receiveShadow = true
   scene.add(tanah)
 
-  return { model, perbaruiMatahari }
+  return { model, ukuranArena: UKURAN_ARENA, perbaruiMatahari }
 }
 
-async function muatLintasan(
+async function muatArena(
   scene: THREE.Scene,
   manajer?: THREE.LoadingManager,
 ): Promise<THREE.Group> {
-  const loader = new GLTFLoader(manajer)
-  const daftar = [BERKAS_LINTASAN]
-  for (const url of daftar) {
-    try {
-      const gltf = await loader.loadAsync(url)
-      const model = rapikanModel(gltf.scene)
-      scene.add(model)
-      return model
-    } catch {
-      continue
-    }
-  }
-  throw new Error(`Aset lintasan tidak ditemukan (dicoba: ${daftar.join(', ')})`)
-}
-
-function rapikanModel(model: THREE.Group): THREE.Group {
-  model.traverse((anak) => {
-    const mesh = anak as THREE.Mesh
-    if (mesh.isMesh) {
-      mesh.castShadow = true
-      mesh.receiveShadow = true
-      mesh.frustumCulled = true
-    }
+  const gltf = await new GLTFLoader(manajer).loadAsync(BERKAS_ARENA)
+  const model = gltf.scene
+  model.name = 'Arena_Drift_Kotak'
+  model.traverse((objek) => {
+    const mesh = objek as THREE.Mesh
+    if (!mesh.isMesh) return
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.frustumCulled = true
   })
-
-  const kotak = new THREE.Box3().setFromObject(model)
-  model.position.x -= (kotak.min.x + kotak.max.x) / 2
-  model.position.z -= (kotak.min.z + kotak.max.z) / 2
-  model.position.y -= kotak.min.y
-  model.updateMatrixWorld(true)
+  scene.add(model)
   return model
 }
 
@@ -166,7 +160,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
   const daftarMesh: THREE.Mesh[] = []
   model.traverse((objek) => {
     const mesh = objek as THREE.Mesh
-    if (mesh.isMesh) daftarMesh.push(mesh)
+    if (mesh.isMesh && !termasukObjekDinamis(mesh)) daftarMesh.push(mesh)
   })
   if (daftarMesh.length <= 1) return
 
@@ -205,7 +199,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
     }
 
     const meshBaru = new THREE.Mesh(tergabung, material)
-    meshBaru.name = `Statis_${material.name || 'Material'}`
+    meshBaru.name = 'Statis_' + (material.name || 'Material')
     meshBaru.castShadow = !MATERIAL_DATAR.test(material.name)
     meshBaru.receiveShadow = true
     meshBaru.frustumCulled = true

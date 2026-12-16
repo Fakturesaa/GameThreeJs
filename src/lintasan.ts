@@ -16,9 +16,6 @@ export interface Lintasan {
   sel: Map<string, number[]>
   posisiAwal: THREE.Vector3
   arahAwal: THREE.Vector3
-  panjang: number
-  lebar: number
-  tinggi: number
 }
 
 export interface PosisiDiJalan {
@@ -28,32 +25,17 @@ export interface PosisiDiJalan {
 }
 
 const UKURAN_SEL = 12
-const LEBAR_JALAN_PERKIRAAN = 8
-
-function skorNamaJalan(nama: string): number {
-  const n = nama.toLowerCase()
-  if (/roadmd(?!grav)|road05[ac]/i.test(n) && !/decal|mark|sidewalk|kerb/i.test(n)) return 0
-  if (/badan[_-]?jalan/.test(n)) return 1
-  if (/jalan_(lingkar|lintas)/.test(n) && /asphalt|aspal/.test(n)) return 2
-  if (/asphalt|aspal/.test(n)) return 3
-  if (/road|track/.test(n) && !/decal|mark|sidewalk|kerb|grav|grass/i.test(n)) return 4
-  return Infinity
-}
 
 function meshJalan(akar: THREE.Object3D): THREE.Mesh[] {
   const hasil: THREE.Mesh[] = []
   akar.traverse((objek) => {
     const mesh = objek as THREE.Mesh
     if (!mesh.isMesh || !mesh.geometry) return
-    if (skorNamaJalan(mesh.name) !== Infinity) hasil.push(mesh)
+    if (/asphalt|aspal/i.test(mesh.name) && !/decal|mark|sidewalk|kerb/i.test(mesh.name)) {
+      hasil.push(mesh)
+    }
   })
   return hasil
-}
-
-export function cariMeshJalan(akar: THREE.Object3D): THREE.Mesh | null {
-  return meshJalan(akar).sort(
-    (a, b) => (b.geometry.attributes.position?.count ?? 0) - (a.geometry.attributes.position?.count ?? 0),
-  )[0] ?? null
 }
 
 function kunciSel(ix: number, iz: number): string {
@@ -85,7 +67,7 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
   akar.updateMatrixWorld(true)
   const daftarJalan = meshJalan(akar)
   if (daftarJalan.length === 0) {
-    throw new Error('Mesh jalan tidak ditemukan di RuteJalan.glb')
+    throw new Error('Permukaan yang bisa dilalui tidak ditemukan pada map')
   }
 
   const segitiga: SegitigaJalan[] = []
@@ -121,13 +103,9 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
   if (segitiga.length === 0) throw new Error('Mesh jalan tidak memiliki permukaan yang bisa dilalui')
 
   const sel = new Map<string, number[]>()
-  let luasTotal = 0
-  let tinggiTertimbang = 0
   let segitigaAwal = segitiga[0]
   for (let indeks = 0; indeks < segitiga.length; indeks++) {
     const t = segitiga[indeks]
-    luasTotal += t.luas
-    tinggiTertimbang += ((t.a.y + t.b.y + t.c.y) / 3) * t.luas
     if (t.luas > segitigaAwal.luas) segitigaAwal = t
 
     const ixMin = Math.floor(t.minX / UKURAN_SEL)
@@ -158,9 +136,19 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
     sel,
     posisiAwal,
     arahAwal,
-    panjang: luasTotal / LEBAR_JALAN_PERKIRAAN,
-    lebar: LEBAR_JALAN_PERKIRAAN,
-    tinggi: tinggiTertimbang / luasTotal,
+  }
+
+  const penandaMulai = akar.getObjectByName('Titik_Mulai')
+  if (penandaMulai) {
+    penandaMulai.updateWorldMatrix(true, false)
+    const titik = penandaMulai.getWorldPosition(new THREE.Vector3())
+    const arah = new THREE.Vector3(0, 0, -1).transformDirection(penandaMulai.matrixWorld)
+    const aman = batasiKeJalan(lintasan, titik.x, titik.z, 1.1, arah.x, arah.z, 0.7)
+    if (aman) {
+      lintasan.posisiAwal.set(aman.x, aman.tinggi, aman.z)
+      lintasan.arahAwal.copy(arah)
+      return lintasan
+    }
   }
 
   // Cari titik awal yang cukup lebar agar bodi mobil langsung berada di aspal.
@@ -268,61 +256,6 @@ function cariPermukaanJalan(
   }
 
   return terbaik
-}
-
-/** Menghapus segitiga rumput yang menutupi permukaan aspal. */
-export function bersihkanRumputDiJalan(akar: THREE.Object3D, lintasan: Lintasan): void {
-  akar.updateMatrixWorld(true)
-  const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
-  const c = new THREE.Vector3()
-  const tengah = new THREE.Vector3()
-
-  akar.traverse((objek) => {
-    const mesh = objek as THREE.Mesh
-    if (!mesh.isMesh || !mesh.geometry || !/grass|rumput/i.test(mesh.name)) return
-    if (Array.isArray(mesh.material) && mesh.geometry.groups.length > 0) return
-
-    const geometri = mesh.geometry
-    const posisi = geometri.attributes.position as THREE.BufferAttribute | undefined
-    if (!posisi) return
-    const indeks = geometri.index
-    const jumlah = indeks?.count ?? posisi.count
-    const awal = Math.max(0, geometri.drawRange.start)
-    const akhir = Math.min(jumlah, awal + geometri.drawRange.count)
-    const indeksAman: number[] = []
-    let diubah = false
-
-    for (let i = awal; i + 2 < akhir; i += 3) {
-      const ia = indeks ? indeks.getX(i) : i
-      const ib = indeks ? indeks.getX(i + 1) : i + 1
-      const ic = indeks ? indeks.getX(i + 2) : i + 2
-      a.fromBufferAttribute(posisi, ia).applyMatrix4(mesh.matrixWorld)
-      b.fromBufferAttribute(posisi, ib).applyMatrix4(mesh.matrixWorld)
-      c.fromBufferAttribute(posisi, ic).applyMatrix4(mesh.matrixWorld)
-      tengah.copy(a).add(b).add(c).multiplyScalar(1 / 3)
-
-      const permukaan = cariPermukaanJalan(lintasan, tengah.x, tengah.z, 0.05)
-      if (permukaan && tengah.y >= permukaan.tinggi - 0.04) {
-        diubah = true
-        continue
-      }
-
-      indeksAman.push(ia, ib, ic)
-    }
-
-    if (!diubah) return
-    if (indeksAman.length === 0) {
-      mesh.visible = false
-      return
-    }
-
-    geometri.setIndex(indeksAman)
-    geometri.clearGroups()
-    geometri.setDrawRange(0, indeksAman.length)
-    geometri.computeBoundingBox()
-    geometri.computeBoundingSphere()
-  })
 }
 
 /** Menahan seluruh tapak mobil di permukaan jalan dan mengikuti tinggi aspal. */

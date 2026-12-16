@@ -120,6 +120,168 @@ body {
   font-size: 12px;
 }
 
+#aksi-tampilan {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+}
+
+#ganti-kamera,
+#buka-pengaturan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--garis);
+  border-radius: 12px;
+  background: var(--panel);
+  backdrop-filter: blur(8px);
+  color: var(--teks);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#ganti-kamera span[aria-hidden],
+#buka-pengaturan > span {
+  font-size: 17px;
+}
+
+#ganti-kamera:hover,
+#buka-pengaturan:hover,
+.tombol-ikon:hover,
+.tombol-reset:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background-color: rgba(54, 45, 39, 0.9);
+}
+
+#panel-grafik {
+  position: fixed;
+  top: 128px;
+  right: 16px;
+  z-index: 30;
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid var(--garis);
+  border-radius: 16px;
+  background: rgba(24, 20, 18, 0.94);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+}
+
+#panel-grafik[hidden] {
+  display: none;
+}
+
+.panel-grafik-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.panel-grafik-header h2 {
+  margin: 1px 0 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.panel-kicker {
+  margin: 0;
+  color: #d4a56c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.tombol-ikon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--garis);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--teks);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kontrol-grafik {
+  display: grid;
+  gap: 8px;
+  margin-top: 17px;
+  color: var(--teks);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kontrol-grafik > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kontrol-grafik output {
+  color: #e7b879;
+  font-variant-numeric: tabular-nums;
+}
+
+.kontrol-grafik select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--garis);
+  border-radius: 9px;
+  background: #211c19;
+  color: var(--teks);
+  font: inherit;
+  font-weight: 500;
+}
+
+.kontrol-grafik input[type='range'] {
+  width: 100%;
+  margin: 2px 0;
+  accent-color: #e7a958;
+  cursor: pointer;
+}
+
+.kontrol-grafik small {
+  color: var(--teks-redup);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.tombol-reset {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 20px;
+  border: 1px solid var(--garis);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--teks-redup);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#buka-pengaturan:focus-visible,
+#ganti-kamera:focus-visible,
+#panel-grafik button:focus-visible,
+#panel-grafik select:focus-visible,
+#panel-grafik input:focus-visible {
+  outline: 2px solid #e7b879;
+  outline-offset: 2px;
+}
+
 #kontrol-sentuh {
   display: none;
 }
@@ -175,5 +337,32 @@ body {
 
   #info {
     display: none;
+  }
+
+  #aksi-tampilan {
+    top: 140px;
+    right: 12px;
+  }
+
+  #ganti-kamera {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #ganti-kamera .label-kamera {
+    display: none;
+  }
+
+  #buka-pengaturan {
+    min-height: 38px;
+    padding: 0 11px;
+  }
+
+  #panel-grafik {
+    top: 124px;
+    right: 12px;
+    max-height: calc(100vh - 140px);
+    overflow: auto;
   }
 }
