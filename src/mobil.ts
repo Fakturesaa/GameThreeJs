@@ -442,7 +442,11 @@ export async function setupMobil(
     const tekanTombol = (e: PointerEvent): void => {
       e.preventDefault()
       if (!gameplayAktif || permainanDijeda) return
-      if (kunci === 'r') { if (!penanganReset?.()) aturUlang(); return }
+      if (kunci === 'r') {
+        if (modeSinematik) mulaiSinematik()
+        else if (!penanganReset?.()) aturUlang()
+        return
+      }
       tombol.add(kunci)
       el.classList.add('aktif')
       if (modeSinematik) akhiriSinematik()
@@ -749,14 +753,18 @@ export async function setupMobil(
     setJeda(jeda): void {
       if (permainanDijeda !== jeda) tombol.clear()
       permainanDijeda = jeda
-      if (jeda) { pindahNaik = false; pindahTurun = false; suaraMesin.diam() }
+      if (jeda) {
+        pindahNaik = false; pindahTurun = false; suaraMesin.diam()
+        document.querySelectorAll('#kontrol-sentuh .aktif').forEach(el => el.classList.remove('aktif'))
+      }
     },
     kembaliKeLobi(): void {
       gameplayAktif = false
       permainanDijeda = false
       modeSinematik = false
       dataDrift.kegelapan = 0
-      lapisan = 0
+      waktuDemo = U_MULAI * DURASI_DEMO
+      jedaGelap = lapisan = 0
       tombol.clear()
       suaraMesin.diam()
       aturUlang()
