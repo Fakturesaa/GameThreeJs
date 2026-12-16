@@ -280,8 +280,8 @@
       height: 6px;
       background: rgba(255, 255, 255, 0.2);
       left: 50%;
-      top: 10%;
-      transform-origin: bottom center;
+      top: 50%;
+      transform-origin: center center;
     }
 
     .marking.major {
@@ -292,13 +292,15 @@
     .marking-label {
       position: absolute;
       color: var(--teks-redup);
-      font-size: 11px;
+      font-size: 9px;
       font-weight: 600;
       left: 50%;
-      transform: translateX(-50%);
+      top: 50%;
+      transform: translate(-50%, -50%);
       text-align: center;
       white-space: nowrap;
       opacity: 0.8;
+      line-height: 1;
     }
 
     .speedometer-arc {
@@ -562,23 +564,25 @@
       const minorMarksPerMajor = 4; // 4 minor marks between each major
       
       for (let i = 0; i <= totalMarkings * minorMarksPerMajor; i++) {
-        const angle = -120 + (i * 240 / (totalMarkings * minorMarksPerMajor));
+        const angle = 150 + (i * 240 / (totalMarkings * minorMarksPerMajor));
         const isMajor = i % minorMarksPerMajor === 0;
         
         const marking = document.createElement('div');
         marking.className = isMajor ? 'marking major' : 'marking';
-        marking.style.transform = `rotate(${angle}deg)`;
+        marking.style.transform = `translate(-50%, -50%) rotate(${angle + 90}deg) translateY(-50px)`;
         markingsContainer.appendChild(marking);
         
         // Add labels for major markings only
-        if (isMajor) {
+        if (isMajor && i % (minorMarksPerMajor * 2) === 0) {
           const speedValue = (i / minorMarksPerMajor) * 20;
           if (speedValue <= 240) {
             const label = document.createElement('div');
             label.className = 'marking-label';
             label.textContent = speedValue.toString();
-            label.style.transform = `rotate(${-angle}deg) translateX(-50%)`;
-            label.style.top = '25%';
+            const radians = angle * Math.PI / 180;
+            const radius = 39; // Keep labels inside the dial face.
+            label.style.left = `calc(50% + ${Math.cos(radians) * radius}px)`;
+            label.style.top = `calc(50% + ${Math.sin(radians) * radius}px)`;
             markingsContainer.appendChild(label);
           }
         }
