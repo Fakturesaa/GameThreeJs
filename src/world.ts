@@ -5,8 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** Aset utama desa dan jalan yang dipakai game. */
 export const BERKAS_LINTASAN = '/assets/ArenaDrift.glb'
 
-const WARNA_KABUT = new THREE.Color(0xcfe0ef)
-const WARNA_LANGIT_ATAS = new THREE.Color(0x2f6fbd)
+const WARNA_KABUT = new THREE.Color(0xd4e4f4)
+const WARNA_LANGIT_ATAS = new THREE.Color(0x2470cc)
 const ARAH_MATAHARI = new THREE.Vector3(0.55, 0.85, 0.35).normalize()
 const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput/i
 
@@ -24,6 +24,7 @@ function buatLangit(): THREE.Mesh {
       warnaAtas: { value: WARNA_LANGIT_ATAS },
       warnaHorizon: { value: WARNA_KABUT },
       warnaBawah: { value: new THREE.Color(0x8a7a5f) },
+      arahMatahari: { value: ARAH_MATAHARI.clone() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vArah;
@@ -37,19 +38,26 @@ function buatLangit(): THREE.Mesh {
       uniform vec3 warnaAtas;
       uniform vec3 warnaHorizon;
       uniform vec3 warnaBawah;
+      uniform vec3 arahMatahari;
       varying vec3 vArah;
       void main() {
         vec3 arah = normalize(vArah);
         vec3 warna = arah.y >= 0.0
           ? mix(warnaHorizon, warnaAtas, pow(arah.y, 0.32))
           : mix(warnaHorizon, warnaBawah, pow(-arah.y, 0.6));
+
+        // Glow matahari hangat khas game balap seluler.
+        float s = max(dot(arah, normalize(arahMatahari)), 0.0);
+        vec3 hangat = vec3(1.0, 0.78, 0.48);
+        warna += hangat * (pow(s, 160.0) * 0.9 + pow(s, 10.0) * 0.16);
+
         gl_FragColor = vec4(warna, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   })
-  const langit = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), material)
+  const langit = new THREE.Mesh(new THREE.SphereGeometry(1100, 40, 24), material)
   langit.name = 'Langit'
   langit.frustumCulled = false
   langit.renderOrder = -1
@@ -62,10 +70,10 @@ export async function setupWorld(
   manajer?: THREE.LoadingManager,
 ): Promise<Dunia> {
   scene.background = WARNA_KABUT.clone()
-  scene.fog = new THREE.Fog(WARNA_KABUT, 220, 1500)
+  scene.fog = new THREE.Fog(WARNA_KABUT, 300, 1700)
 
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
 
   const langit = buatLangit()
   scene.add(langit)
@@ -74,13 +82,17 @@ export async function setupWorld(
   const adeganLingkungan = new THREE.Scene()
   adeganLingkungan.add(buatLangit())
   scene.environment = pmrem.fromScene(adeganLingkungan, 0.04, 0.1, 2000).texture
-  scene.environmentIntensity = 0.7
+  scene.environmentIntensity = 0.95
   pmrem.dispose()
 
-  const cahayaLangit = new THREE.HemisphereLight(0xcfe2ff, 0x49542f, 0.58)
+  const cahayaLangit = new THREE.HemisphereLight(0xc3ddff, 0x505f38, 0.82)
   scene.add(cahayaLangit)
 
-  const matahari = new THREE.DirectionalLight(0xfff1d9, 2.4)
+  const cahayaIsi = new THREE.DirectionalLight(0xa9c8ff, 0.38)
+  cahayaIsi.position.set(-0.6, 0.35, 0.72).multiplyScalar(120)
+  scene.add(cahayaIsi)
+
+  const matahari = new THREE.DirectionalLight(0xffe8c8, 2.75)
   matahari.castShadow = true
   matahari.shadow.mapSize.set(2048, 2048)
   matahari.shadow.bias = -0.00015

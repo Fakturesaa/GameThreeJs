@@ -1,5 +1,10 @@
 ﻿import './style.css'
 import * as THREE from 'three'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { gabungkanModelStatis, setupWorld } from './world.ts'
 import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
@@ -8,7 +13,6 @@ import { FPSMonitor } from './optimasi.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
-const elemenKecepatan = document.querySelector<HTMLSpanElement>('#kecepatan')
 
 if (!kanvas || !statusEl) {
   throw new Error('Elemen #game / #status tidak ada di index.html')
@@ -21,11 +25,6 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 
-function terapkanPixelRatio(): void {
-  const faktor = Number(resolusiGrafik?.value ?? 1)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio * faktor, 2))
-}
-
 const tombolGrafik = document.querySelector<HTMLButtonElement>('#tombol-grafik')
 const panelGrafik = document.querySelector<HTMLDivElement>('#panel-grafik')
 const kualitasGrafik = document.querySelector<HTMLSelectElement>('#kualitas-grafik')
@@ -33,13 +32,22 @@ const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-graf
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
 
+let komposer: EffectComposer | null = null
+
+function terapkanPixelRatio(): void {
+  const faktor = Number(resolusiGrafik?.value ?? 1)
+  const rasio = Math.min(window.devicePixelRatio * faktor, 2)
+  renderer.setPixelRatio(rasio)
+  komposer?.setPixelRatio(rasio)
+}
+
 terapkanPixelRatio()
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.12
+renderer.toneMappingExposure = 1.16
 
-// FPS monitor untuk mengukur hasil optimasi
+// FPS monitor untuk mengukur hasil optimasi (posisi diatur lewat CSS).
 const fpsMonitor = new FPSMonitor({ posisikan: 'kanan-atas' })
 
 type PengaturanGrafik = { resolusi: string; bayangan: boolean; fps: boolean }
@@ -91,18 +99,149 @@ terapkanPengaturanGrafik()
 const scene = new THREE.Scene()
 
 const kamera = new THREE.PerspectiveCamera(
-  64,
+  58,
   window.innerWidth / window.innerHeight,
   0.5,
   1500,
 )
 
+/* -------------------------------------------------------------------------- */
+/*  Color grade + vignette khas replay drift                                   */
+/* -------------------------------------------------------------------------- */
+
+const SkorShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    waktu: { value: 0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float waktu;
+    varying vec2 vUv;
+
+    float acak(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    void main() {
+      vec3 warna = texture2D(tDiffuse, vUv).rgb;
+
+      // Saturasi dan kontras ringan agar cat mobil dan aspal lebih hidup.
+      float luma = dot(warna, vec3(0.2126, 0.7152, 0.0722));
+      warna = mix(vec3(luma), warna, 1.17);
+      warna = (warna - 0.5) * 1.05 + 0.5;
+
+      // Shadow agak dingin, highlight hangat: look game balap seluler.
+      vec3 dingin = vec3(0.945, 0.975, 1.045);
+      vec3 hangat = vec3(1.035, 1.0, 0.955);
+      warna *= mix(dingin, hangat, smoothstep(0.28, 0.86, luma));
+
+      // Vignette halus.
+      vec2 arah = (vUv - 0.5) * vec2(1.0, 0.9);
+      float v = smoothstep(0.34, 0.83, length(arah));
+      warna *= 1.0 - v * 0.27;
+
+      // Grain sangat tipis supaya tidak terlihat seperti render polos.
+      warna += (acak(vUv * 917.0 + waktu * 41.0) - 0.5) * 0.012;
+
+      gl_FragColor = vec4(max(warna, 0.0), 1.0);
+    }
+  `,
+}
+
+const gradePass = new ShaderPass(SkorShader)
+
+komposer = new EffectComposer(renderer)
+komposer.addPass(new RenderPass(scene, kamera))
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.32,
+  0.5,
+  0.9,
+)
+komposer.addPass(bloomPass)
+komposer.addPass(new OutputPass())
+komposer.addPass(gradePass)
+komposer.setPixelRatio(renderer.getPixelRatio())
+komposer.setSize(window.innerWidth, window.innerHeight)
+
 const jam = new THREE.Clock()
 const manajer = new THREE.LoadingManager()
 manajer.onProgress = (_url, terMuuat, total) => {
   if (total > 1) {
-    statusEl.textContent = `Memuat asetâ€¦ ${Math.round((terMuuat / total) * 100)}%`
+    statusEl.textContent = `Memuat aset… ${Math.round((terMuuat / total) * 100)}%`
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Referensi HUD                                                              */
+/* -------------------------------------------------------------------------- */
+
+const hud = {
+  skorAngka: document.querySelector<HTMLDivElement>('#skor-angka'),
+  kombinasi: document.querySelector<HTMLSpanElement>('#kombinasi'),
+  statusDrift: document.querySelector<HTMLSpanElement>('#status-drift'),
+  sudutAngka: document.querySelector<HTMLSpanElement>('#sudut-angka'),
+  barSudut: document.querySelector<HTMLElement>('#bar-sudut'),
+  statusSudut: document.querySelector<HTMLDivElement>('#status-sudut'),
+  kecepatan: document.querySelector<HTMLSpanElement>('#kecepatan'),
+  gigi: document.querySelector<HTMLSpanElement>('#gigi'),
+  barKecepatan: document.querySelector<HTMLElement>('#bar-kecepatan'),
+  modeTeks: document.querySelector<HTMLSpanElement>('#mode-teks'),
+  skorPanel: document.querySelector<HTMLDivElement>('#skor-panel'),
+  transisi: document.querySelector<HTMLDivElement>('#transisi'),
+  pemuatan: document.querySelector<HTMLDivElement>('#pemuatan'),
+}
+
+function formatSkor(nilai: number): string {
+  return Math.round(nilai).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+function perbaruiHud(
+  data: Awaited<ReturnType<typeof setupMobil>>['drift'],
+): void {
+  const kmh = Math.round(data.kecepatan)
+  const sudut = Math.round(data.sudut)
+
+  if (hud.skorAngka) hud.skorAngka.textContent = formatSkor(data.skor)
+  if (hud.kombinasi) hud.kombinasi.textContent = `x${data.kombinasi.toFixed(1)}`
+  hud.skorPanel?.classList.toggle('kombo', data.kombinasi > 1.8)
+
+  if (hud.sudutAngka) hud.sudutAngka.textContent = String(sudut)
+  if (hud.barSudut) {
+    hud.barSudut.style.width = `${THREE.MathUtils.clamp((data.sudut / 60) * 100, 0, 100)}%`
+  }
+  if (hud.statusSudut) {
+    hud.statusSudut.textContent =
+      data.sudut > 45 ? 'Extreme angle'
+        : data.sudut > 30 ? 'High angle'
+          : data.sudut > 12 ? 'Sliding'
+            : 'Grip'
+  }
+
+  if (hud.statusDrift) {
+    hud.statusDrift.textContent = data.sedangDrift
+      ? (data.sinematik ? 'Cinematic' : 'Drifting')
+      : (data.sinematik ? 'Auto run' : 'Standby')
+  }
+  if (hud.kecepatan) hud.kecepatan.textContent = String(kmh)
+  if (hud.gigi) hud.gigi.textContent = String(data.gigi)
+  if (hud.barKecepatan) {
+    hud.barKecepatan.style.width = `${THREE.MathUtils.clamp((kmh / 180) * 100, 0, 100)}%`
+  }
+  if (hud.modeTeks) {
+    hud.modeTeks.textContent = data.sinematik ? 'Cinematic Drift' : 'Manual Drive'
+  }
+  if (hud.transisi) hud.transisi.style.opacity = data.kegelapan.toFixed(3)
 }
 
 async function mulai(): Promise<void> {
@@ -119,31 +258,49 @@ async function mulai(): Promise<void> {
     tabrakan,
   })
 
-
-  const km = lintasan.panjang / 1000
   statusTerjaga.textContent =
-    `Jalur ${lintasan.panjang.toFixed(0)} m (${km.toFixed(2)} km) - ` +
-    `lebar ${lintasan.lebar.toFixed(1)} m`
+    `Jalur ${lintasan.panjang.toFixed(0)} m · lebar ${lintasan.lebar.toFixed(1)} m`
+
+  // Tampilkan HUD dan singkirkan layar pemuatan setelah aset siap.
+  hud.pemuatan?.classList.add('selesai')
+  document.body.classList.add('siap')
 
   let kmhTerakhir = -1
+  let sudutTerakhir = -1
+  let skorTerakhir = -1
+  let waktu = 0
+
   renderer.setAnimationLoop(() => {
     const delta = Math.min(jam.getDelta(), 0.05)
+    waktu += delta
 
     mobil.update(delta, kamera)
     tabrakan.perbarui(delta)
     dunia.perbaruiMatahari(mobil.posisi)
 
-    fpsMonitor.tick()
-
-    if (elemenKecepatan) {
-      const kmh = Math.round(Math.abs(mobil.kecepatan) * 3.6)
-      if (kmh !== kmhTerakhir) {
-        kmhTerakhir = kmh
-        elemenKecepatan.textContent = String(kmh)
+    const data = mobil.drift
+    // Elemen teks hanya disentuh jika nilainya berubah agar layout stabil.
+    const kmh = Math.round(data.kecepatan)
+    const sudut = Math.round(data.sudut)
+    const skor = Math.round(data.skor)
+    if (kmh !== kmhTerakhir || sudut !== sudutTerakhir || skor !== skorTerakhir) {
+      kmhTerakhir = kmh
+      sudutTerakhir = sudut
+      skorTerakhir = skor
+      perbaruiHud(data)
+    } else {
+      // Nilai kombinsi dan status tetap diperbarui walau angka utama sama.
+      if (hud.kombinasi) hud.kombinasi.textContent = `x${data.kombinasi.toFixed(1)}`
+      if (hud.modeTeks) {
+        hud.modeTeks.textContent = data.sinematik ? 'Cinematic Drift' : 'Manual Drive'
       }
+      if (hud.transisi) hud.transisi.style.opacity = data.kegelapan.toFixed(3)
     }
 
-    renderer.render(scene, kamera)
+    fpsMonitor.tick()
+
+    gradePass.uniforms.waktu.value = waktu
+    komposer?.render(delta)
   })
 }
 
@@ -152,6 +309,7 @@ window.addEventListener('resize', () => {
   kamera.updateProjectionMatrix()
   terapkanPixelRatio()
   renderer.setSize(window.innerWidth, window.innerHeight)
+  komposer?.setSize(window.innerWidth, window.innerHeight)
 })
 
 mulai().catch((galat: unknown) => {
@@ -159,4 +317,3 @@ mulai().catch((galat: unknown) => {
   statusEl.textContent = `Gagal memulai game: ${pesan}`
   console.error(galat)
 })
-

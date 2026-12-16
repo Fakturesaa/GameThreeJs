@@ -1,9 +1,14 @@
 :root {
   color-scheme: dark;
-  --teks: #f4efe9;
-  --teks-redup: #cfc4b6;
-  --panel: rgba(24, 20, 18, 0.55);
-  --garis: rgba(255, 255, 255, 0.14);
+  --teks: #f7f4ee;
+  --teks-redup: rgba(247, 244, 238, 0.62);
+  --panel: rgba(12, 14, 19, 0.48);
+  --garis: rgba(255, 255, 255, 0.13);
+  --aksen: #ffb42e;
+  --aksen-panas: #ff7a1f;
+  --hijau: #9dffb0;
+  --font-hud: 'Bahnschrift', 'DIN Alternate', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --font-angka: 'Bahnschrift', 'DIN Alternate', 'Arial Narrow', 'Segoe UI', sans-serif;
   font: 15px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -18,6 +23,8 @@ body {
   overflow: hidden;
   background: #0d0b0a;
   color: var(--teks);
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 #game {
@@ -27,149 +34,456 @@ body {
   touch-action: none;
 }
 
-#hud {
+/* --------------------------------------------------------------------------
+   Bingkai sinematik & HUD drift
+   -------------------------------------------------------------------------- */
+
+#vignette {
   position: fixed;
-  top: 16px;
-  left: 16px;
-  padding: 12px 16px;
-  border: 1px solid var(--garis);
-  border-radius: 12px;
-  background: var(--panel);
-  backdrop-filter: blur(6px);
+  inset: 0;
+  z-index: 2;
   pointer-events: none;
-  max-width: min(340px, calc(100vw - 32px));
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 46%, rgba(0, 0, 0, 0) 52%, rgba(3, 5, 9, 0.42) 100%),
+    linear-gradient(to bottom, rgba(3, 5, 9, 0.24), rgba(3, 5, 9, 0) 18%, rgba(3, 5, 9, 0) 78%, rgba(3, 5, 9, 0.32));
 }
 
-#hud h1 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: 0.2px;
-}
-
-#hud p {
-  margin: 2px 0;
-  color: var(--teks-redup);
-  font-size: 13px;
-}
-
-#status {
-  color: var(--teks);
-  font-variant-numeric: tabular-nums;
-}
-
-#info {
+#lapisan-hud {
   position: fixed;
-  bottom: 16px;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-family: var(--font-hud);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+body.siap #lapisan-hud {
+  opacity: 1;
+}
+
+#hud-atas {
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  right: 22px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#merek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px 7px 7px;
+  border: 1px solid var(--garis);
+  border-radius: 9px;
+  background: linear-gradient(100deg, rgba(9, 11, 16, 0.66), rgba(9, 11, 16, 0.22));
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+#merek .lencana {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  background: var(--aksen);
+  color: #150e02;
+  font-size: 15px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  box-shadow: 0 0 18px rgba(255, 180, 46, 0.32);
+}
+
+#merek .merek-teks {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+#merek .merek-teks b {
+  font-size: 17px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.03em;
+}
+
+#merek .merek-teks small {
+  margin-top: 3px;
+  color: var(--teks-redup);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+
+#mode-pill {
+  position: absolute;
   left: 50%;
+  top: 0;
   transform: translateX(-50%);
-  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
   border: 1px solid var(--garis);
   border-radius: 999px;
-  background: var(--panel);
-  backdrop-filter: blur(6px);
-  color: var(--teks-redup);
-  font-size: 13px;
+  background: rgba(9, 11, 16, 0.5);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  color: rgba(247, 244, 238, 0.78);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
   white-space: nowrap;
-  pointer-events: none;
 }
 
-#info b {
-  color: var(--teks);
-  font-weight: 650;
+#mode-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4a3d;
+  box-shadow: 0 0 10px rgba(255, 74, 61, 0.9);
+  animation: denyut 1.6s ease-in-out infinite;
 }
 
-@media (max-width: 520px) {
-  #hud {
-    max-width: calc(100vw - 150px);
-  }
-
-  #info {
-    font-size: 11px;
-    white-space: normal;
-    text-align: center;
-    border-radius: 12px;
-    width: calc(100vw - 32px);
-  }
+@keyframes denyut {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
 }
 
-#speedo {
+#skor-panel {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: 18px;
+  right: 22px;
+  min-width: 190px;
+  padding: 10px 15px 9px;
+  text-align: right;
+  border-right: 3px solid var(--aksen);
+  border-radius: 9px 2px 2px 9px;
+  background: linear-gradient(255deg, rgba(9, 11, 16, 0.66), rgba(9, 11, 16, 0.08));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: border-color 0.25s ease;
+}
+
+#skor-panel.kombo {
+  border-right-color: var(--aksen-panas);
+}
+
+.label-skor {
+  color: var(--aksen);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+#skor-angka {
+  margin-top: 1px;
+  font-family: var(--font-angka);
+  font-size: 38px;
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  line-height: 1.08;
+  text-shadow: 0 2px 18px rgba(255, 180, 46, 0.28), 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.baris-skor {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+#kombinasi {
+  color: #150e02;
+  padding: 1px 7px 2px;
+  border-radius: 3px;
+  background: var(--aksen);
+  font-size: 11px;
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+#status-drift {
+  color: var(--teks-redup);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Telemetri bawah: sudut drift di kiri, kecepatan di kanan. */
+
+#telemetri {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+#sudut-panel {
+  min-width: 176px;
+  padding: 10px 15px 11px;
+  border-left: 3px solid var(--aksen);
+  border-radius: 2px 9px 9px 2px;
+  background: linear-gradient(105deg, rgba(9, 11, 16, 0.6), rgba(9, 11, 16, 0.1));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.angka-drift {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 10px 16px;
-  border: 1px solid var(--garis);
-  border-radius: 12px;
-  background: var(--panel);
-  backdrop-filter: blur(6px);
-  pointer-events: none;
+  gap: 2px;
+  font-family: var(--font-angka);
+  font-style: italic;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 0.92;
 }
 
-#speedo #kecepatan {
-  font-size: 28px;
-  font-weight: 700;
+#sudut-angka {
+  font-size: 40px;
+  letter-spacing: -0.01em;
+}
+
+.angka-drift .derajat {
+  color: var(--aksen);
+  font-size: 22px;
+}
+
+.label-drift {
+  margin-top: 2px;
+  color: var(--teks-redup);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+
+.meter-sudut {
+  position: relative;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.meter-sudut i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--hijau), var(--aksen) 55%, var(--aksen-panas));
+  transition: width 0.12s linear;
+}
+
+.meter-sudut .tanda {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+#status-sudut {
+  margin-top: 5px;
+  color: var(--teks-redup);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+#kecepatan-panel {
+  min-width: 176px;
+  padding: 8px 15px 11px;
+  text-align: right;
+  border-right: 3px solid rgba(255, 255, 255, 0.42);
+  border-radius: 9px 2px 2px 9px;
+  background: linear-gradient(255deg, rgba(9, 11, 16, 0.62), rgba(9, 11, 16, 0.08));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.baris-kecepatan {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  font-family: var(--font-angka);
+  font-style: italic;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-#speedo small {
-  color: var(--teks-redup);
-  font-size: 12px;
+#kecepatan {
+  font-size: 44px;
+  letter-spacing: 0.01em;
 }
+
+.unit-kecepatan {
+  color: var(--teks-redup);
+  font-size: 10px;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.14em;
+}
+
+.kaki-kecepatan {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.label-kecepatan {
+  color: var(--teks-redup);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+
+#gigi {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #101216;
+  font-size: 12px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+}
+
+.meter-kecepatan {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.meter-kecepatan i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.85), var(--aksen));
+  transition: width 0.12s linear;
+}
+
+#petunjuk {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  padding: 7px 15px;
+  border: 1px solid var(--garis);
+  border-radius: 999px;
+  background: rgba(9, 11, 16, 0.46);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--teks-redup);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+#petunjuk b {
+  color: var(--teks);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Panel pengaturan grafik
+   -------------------------------------------------------------------------- */
 
 #pengaturan-grafik {
   position: fixed;
-  top: 72px;
-  right: 16px;
+  top: 106px;
+  right: 22px;
   z-index: 20;
   color: var(--teks);
+  font-family: var(--font-hud);
 }
 
 #tombol-grafik,
 #panel-grafik {
   border: 1px solid var(--garis);
-  border-radius: 12px;
-  background: rgba(24, 20, 18, 0.88);
+  border-radius: 8px;
+  background: rgba(12, 14, 19, 0.9);
   color: var(--teks);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 #tombol-grafik {
-  padding: 9px 13px;
+  padding: 7px 11px;
   font: inherit;
+  font-size: 12px;
   cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+}
+
+#tombol-grafik:hover {
+  opacity: 1;
 }
 
 #panel-grafik {
-  width: 230px;
+  width: 226px;
   margin-top: 8px;
   padding: 14px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
 }
 
 #panel-grafik h2 {
   margin: 0 0 12px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 #panel-grafik > label:not(.opsi-centang) {
   display: block;
   margin: 10px 0 4px;
   color: var(--teks-redup);
-  font-size: 12px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
 }
 
 #panel-grafik select {
   width: 100%;
   padding: 7px 9px;
   border: 1px solid var(--garis);
-  border-radius: 7px;
-  background: #201c19;
+  border-radius: 6px;
+  background: #171a20;
   color: var(--teks);
   font: inherit;
+  font-size: 13px;
 }
 
 #panel-grafik .opsi-centang {
@@ -177,10 +491,91 @@ body {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
-#panel-grafik input { accent-color: #ffb454; }
+#panel-grafik input {
+  accent-color: var(--aksen);
+}
+
+/* --------------------------------------------------------------------------
+   Overlay transisi, pemuatan, dan kontrol sentuh
+   -------------------------------------------------------------------------- */
+
+#transisi {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: #04060a;
+  opacity: 0;
+}
+
+#pemuatan {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(38, 46, 62, 0.55), rgba(5, 7, 11, 0.98) 68%),
+    #05070b;
+  transition: opacity 0.8s ease, visibility 0.8s ease;
+}
+
+#pemuatan.selesai {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.judul-pemuatan {
+  font-family: var(--font-angka);
+  font-size: clamp(30px, 5.4vw, 62px);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: rgba(247, 244, 238, 0.86);
+  text-transform: uppercase;
+}
+
+.judul-pemuatan b {
+  color: var(--aksen);
+}
+
+#status {
+  margin: 0;
+  color: rgba(247, 244, 238, 0.46);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.garis-pemuatan {
+  position: relative;
+  width: min(280px, 60vw);
+  height: 3px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.garis-pemuatan::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--aksen), transparent);
+  animation: memuat 1.15s ease-in-out infinite;
+}
+
+@keyframes memuat {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
 
 #kontrol-sentuh {
   display: none;
@@ -189,34 +584,39 @@ body {
 @media (pointer: coarse) {
   #kontrol-sentuh {
     display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    pointer-events: none;
   }
 
   #kontrol-sentuh .grup {
     position: fixed;
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    bottom: calc(18px + env(safe-area-inset-bottom));
     display: flex;
     gap: 12px;
     align-items: center;
-    z-index: 10;
+    pointer-events: auto;
   }
 
   #kontrol-sentuh .grup-kiri {
-    left: 16px;
+    left: 18px;
   }
 
   #kontrol-sentuh .grup-kanan {
-    right: 16px;
+    right: 18px;
   }
 
   #kontrol-sentuh button {
-    width: 64px;
-    height: 64px;
+    width: 62px;
+    height: 62px;
     border-radius: 50%;
     border: 1px solid var(--garis);
-    background: var(--panel);
+    background: rgba(12, 14, 19, 0.55);
     backdrop-filter: blur(6px);
     color: var(--teks);
-    font-size: 20px;
+    font-family: var(--font-hud);
+    font-size: 18px;
     font-weight: 650;
     touch-action: none;
     user-select: none;
@@ -225,17 +625,83 @@ body {
   }
 
   #kontrol-sentuh button.utama {
-    width: 76px;
-    height: 76px;
-    font-size: 24px;
+    width: 74px;
+    height: 74px;
+    font-size: 22px;
+    background: rgba(255, 180, 46, 0.24);
+    border-color: rgba(255, 180, 46, 0.5);
   }
 
   #kontrol-sentuh button.aktif {
-    background: rgba(255, 180, 84, 0.75);
+    background: rgba(255, 180, 46, 0.75);
     color: #1a1208;
   }
 
-  #info {
+  #petunjuk {
     display: none;
   }
+
+  #telemetri {
+    bottom: 100px;
+  }
+}
+
+@media (max-width: 780px) {
+  #hud-atas {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+
+  #mode-pill {
+    display: none;
+  }
+
+  #skor-panel {
+    top: 10px;
+    right: 12px;
+    min-width: 148px;
+    padding: 8px 11px 7px;
+  }
+
+  #skor-angka {
+    font-size: 29px;
+  }
+
+  #sudut-panel,
+  #kecepatan-panel {
+    min-width: 132px;
+    padding: 8px 11px 9px;
+  }
+
+  #sudut-angka,
+  #kecepatan {
+    font-size: 31px;
+  }
+
+  #telemetri {
+    left: 12px;
+    right: 12px;
+    bottom: 14px;
+  }
+
+  #petunjuk {
+    display: none;
+  }
+
+  #pengaturan-grafik {
+    top: 90px;
+    right: 12px;
+  }
+}
+
+/* Monitor FPS opsional: di tengah bawah agar tidak menimpa HUD drift. */
+#fps-monitor {
+  top: auto !important;
+  right: auto !important;
+  bottom: 64px !important;
+  left: 50% !important;
+  transform: translateX(-50%);
+  border-radius: 6px !important;
+  z-index: 30 !important;
 }
