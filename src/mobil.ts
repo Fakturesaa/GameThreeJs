@@ -86,7 +86,7 @@ export async function setupMobil(
   window.addEventListener('blur', () => tombol.clear())
   document.addEventListener('visibilitychange', () => { if (document.hidden) tombol.clear() })
 
-  const spawn = posisiDiJalur(lintasan, 0)
+  const spawn = posisiDiJalur(lintasan)
   let posX = spawn.posisi.x
   let posZ = spawn.posisi.z
   let rotasiY = Math.atan2(-spawn.arah.x, -spawn.arah.z)
@@ -111,7 +111,7 @@ export async function setupMobil(
   mobil.rotation.y = rotasiY
 
   function aturUlang() {
-    const titik = posisiDiJalur(lintasan, 0)
+    const titik = posisiDiJalur(lintasan)
     posX = titik.posisi.x
     posZ = titik.posisi.z
     rotasiY = Math.atan2(-titik.arah.x, -titik.arah.z)

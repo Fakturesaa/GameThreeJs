@@ -30,13 +30,12 @@ export interface PosisiDiJalan {
 const UKURAN_SEL = 12
 const LEBAR_JALAN_PERKIRAAN = 8
 
+const POLA_JALAN = /asphalt|aspal/i
+const POLA_BUKAN_JALAN = /decal|mark|sidewalk|kerb|grav|grass|rumput/i
+
 function skorNamaJalan(nama: string): number {
   const n = nama.toLowerCase()
-  if (/roadmd(?!grav)|road05[ac]/i.test(n) && !/decal|mark|sidewalk|kerb/i.test(n)) return 0
-  if (/badan[_-]?jalan/.test(n)) return 1
-  if (/jalan_(lingkar|lintas)/.test(n) && /asphalt|aspal/.test(n)) return 2
-  if (/asphalt|aspal/.test(n)) return 3
-  if (/road|track/.test(n) && !/decal|mark|sidewalk|kerb|grav|grass/i.test(n)) return 4
+  if (POLA_JALAN.test(n) && !POLA_BUKAN_JALAN.test(n)) return 0
   return Infinity
 }
 
@@ -48,12 +47,6 @@ function meshJalan(akar: THREE.Object3D): THREE.Mesh[] {
     if (skorNamaJalan(mesh.name) !== Infinity) hasil.push(mesh)
   })
   return hasil
-}
-
-export function cariMeshJalan(akar: THREE.Object3D): THREE.Mesh | null {
-  return meshJalan(akar).sort(
-    (a, b) => (b.geometry.attributes.position?.count ?? 0) - (a.geometry.attributes.position?.count ?? 0),
-  )[0] ?? null
 }
 
 function kunciSel(ix: number, iz: number): string {
@@ -85,7 +78,7 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
   akar.updateMatrixWorld(true)
   const daftarJalan = meshJalan(akar)
   if (daftarJalan.length === 0) {
-    throw new Error('Mesh jalan tidak ditemukan di RuteJalan.glb')
+    throw new Error('Mesh jalan tidak ditemukan di ArenaDrift.glb')
   }
 
   const segitiga: SegitigaJalan[] = []
@@ -228,7 +221,6 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
 
 export function posisiDiJalur(
   lintasan: Lintasan,
-  _t: number,
   samping = 0,
 ): { posisi: THREE.Vector3; arah: THREE.Vector3; normal: THREE.Vector3 } {
   const arah = lintasan.arahAwal.clone()
@@ -307,85 +299,6 @@ export function cariPermukaanJalan(
   }
 
   return terbaik
-}
-
-/** Menghapus segitiga rumput yang menutupi permukaan aspal. */
-export function bersihkanRumputDiJalan(akar: THREE.Object3D, lintasan: Lintasan): void {
-  akar.updateMatrixWorld(true)
-  const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
-  const c = new THREE.Vector3()
-  const tengah = new THREE.Vector3()
-
-  akar.traverse((objek) => {
-    const mesh = objek as THREE.Mesh
-    if (!mesh.isMesh || !mesh.geometry || !/grass|rumput/i.test(mesh.name)) return
-    if (Array.isArray(mesh.material) && mesh.geometry.groups.length > 0) return
-
-    const geometri = mesh.geometry
-    const posisi = geometri.attributes.position as THREE.BufferAttribute | undefined
-    if (!posisi) return
-    const indeks = geometri.index
-    const jumlah = indeks?.count ?? posisi.count
-    const awal = Math.max(0, geometri.drawRange.start)
-    const akhir = Math.min(jumlah, awal + geometri.drawRange.count)
-    const indeksAman: number[] = []
-    let diubah = false
-
-    for (let i = awal; i + 2 < akhir; i += 3) {
-      const ia = indeks ? indeks.getX(i) : i
-      const ib = indeks ? indeks.getX(i + 1) : i + 1
-      const ic = indeks ? indeks.getX(i + 2) : i + 2
-      a.fromBufferAttribute(posisi, ia).applyMatrix4(mesh.matrixWorld)
-      b.fromBufferAttribute(posisi, ib).applyMatrix4(mesh.matrixWorld)
-      c.fromBufferAttribute(posisi, ic).applyMatrix4(mesh.matrixWorld)
-      tengah.copy(a).add(b).add(c).multiplyScalar(1 / 3)
-
-      const permukaan = cariPermukaanJalan(lintasan, tengah.x, tengah.z, 0.05)
-      if (permukaan && tengah.y >= permukaan.tinggi - 0.04) {
-        diubah = true
-        continue
-      }
-
-      indeksAman.push(ia, ib, ic)
-    }
-
-    if (!diubah) return
-    if (indeksAman.length === 0) {
-      mesh.visible = false
-      return
-    }
-
-    geometri.setIndex(indeksAman)
-    geometri.clearGroups()
-    geometri.setDrawRange(0, indeksAman.length)
-    geometri.computeBoundingBox()
-    geometri.computeBoundingSphere()
-  })
-}
-
-const POLA_PEMBATAS_RUTE =
-  /cougarct\d+_DFF_(?:drComplex\d*|wood01g|tool_store|toolwall\d*|spg_wall\d*|wall\w*|fence\w*|guard\w*)/i
-
-/**
- * Menyembunyikan SEMUA prop pembatas/pagar/dinding/guardrail pinggir jalan
- * bawaan map (grup "cougarct*_DFF") yang menempel di tepi aspal.
- *
- * Nama asli dari RuteJalan.glb: wall316, wall866, wall866grb, wall516,
- * wall621, guardr03, guarda2_512, spg_wall1, fence55*, drComplex1, dll.
- * Dengan disembunyikan, yang terlihat hanya tebing/terrain alami — bukan
- * pembatas buatan yang menempel pas di tepi jalan.
- */
-export function sembunyikanPembatasTepiJalan(akar: THREE.Object3D): number {
-  let disembunyikan = 0
-  akar.traverse((objek) => {
-    const mesh = objek as THREE.Mesh
-    if (!mesh.isMesh) return
-    if (!POLA_PEMBATAS_RUTE.test(mesh.name)) return
-    mesh.visible = false
-    disembunyikan++
-  })
-  return disembunyikan
 }
 
 /** Menahan seluruh tapak mobil di permukaan jalan dan mengikuti tinggi aspal. */
