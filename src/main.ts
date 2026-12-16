@@ -31,6 +31,16 @@ const kualitasGrafik = document.querySelector<HTMLSelectElement>('#kualitas-graf
 const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-grafik')
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
+const menuAwal = document.querySelector<HTMLElement>('#menu-awal')
+document.querySelector<HTMLButtonElement>('#mulai-arena')?.addEventListener('click', () => {
+  menuAwal?.classList.add('tutup')
+})
+document.querySelector<HTMLButtonElement>('#buka-pengaturan')?.addEventListener('click', () => {
+  const panel = document.querySelector<HTMLDivElement>('#panel-grafik')
+  const tombol = document.querySelector<HTMLButtonElement>('#tombol-grafik')
+  if (panel) panel.hidden = false
+  tombol?.setAttribute('aria-expanded', 'true')
+})
 
 let komposer: EffectComposer | null = null
 

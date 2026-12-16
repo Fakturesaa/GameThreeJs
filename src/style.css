@@ -16,6 +16,47 @@
   box-sizing: border-box;
 }
 
+#menu-awal {
+  position: fixed; inset: 0; z-index: 30; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 30px clamp(24px, 6vw, 88px) 24px;
+  color: #f7f4ee; font-family: var(--font-hud);
+  background: linear-gradient(90deg, rgba(7,9,13,.96) 0%, rgba(7,9,13,.82) 38%, rgba(7,9,13,.12) 100%),
+    linear-gradient(0deg, rgba(7,9,13,.5), transparent 42%);
+  transition: opacity .65s ease, visibility .65s ease;
+}
+body:not(.siap) #menu-awal { visibility: hidden; opacity: 0; }
+#menu-awal.tutup { opacity: 0; visibility: hidden; pointer-events: none; }
+.menu-glow { position:absolute; width:44vw; height:44vw; left:48%; top:28%; border-radius:50%; pointer-events:none; background:radial-gradient(circle,rgba(255,161,36,.11),transparent 68%); }
+.menu-top,.menu-footer { position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; letter-spacing:.16em; font-size:11px; color:rgba(247,244,238,.56); }
+.menu-brand { display:flex; align-items:center; gap:11px; color:#fff; font-weight:800; letter-spacing:.2em; }
+.menu-brand i { display:grid; place-items:center; width:34px; height:34px; background:var(--aksen); color:#17110a; font-style:italic; font-size:14px; }
+.menu-season b { color:var(--aksen); margin-left:8px; }
+.menu-copy { position:relative; z-index:1; width:min(520px, 88vw); margin:auto 0; padding:48px 0 54px; }
+.menu-eyebrow { color:var(--aksen); font-size:11px; letter-spacing:.24em; font-weight:700; }
+.menu-eyebrow span { display:inline-block; width:23px; height:2px; margin:0 8px 3px 0; background:var(--aksen); }
+.menu-copy h1 { margin:18px 0 14px; font-size:clamp(58px, 9vw, 112px); line-height:.82; letter-spacing:-.065em; font-weight:900; }
+.menu-copy h1 em { color:var(--aksen); font-style:normal; }
+.menu-subtitle { color:rgba(247,244,238,.65); font-size:15px; max-width:370px; }
+.menu-actions { display:flex; gap:12px; margin-top:32px; flex-wrap:wrap; }
+.menu-start,.menu-settings { min-height:54px; padding:0 20px; border:1px solid rgba(255,255,255,.18); color:white; font:700 12px var(--font-hud); letter-spacing:.12em; cursor:pointer; transition:transform .2s,background .2s; }
+.menu-start { display:flex; align-items:center; gap:35px; background:var(--aksen); color:#17110a; border-color:var(--aksen); }
+.menu-start b { font-size:20px; }
+.menu-settings { background:rgba(255,255,255,.06); backdrop-filter:blur(8px); }
+.menu-start:hover,.menu-settings:hover { transform:translateY(-2px); }
+.menu-settings:hover { background:rgba(255,255,255,.13); }
+.menu-car { display:flex; align-items:center; gap:15px; margin-top:44px; }
+.car-line { width:3px; height:38px; background:var(--aksen); }
+.menu-car div { display:grid; line-height:1.3; }
+.menu-car small { color:rgba(247,244,238,.48); font-size:9px; letter-spacing:.2em; }
+.menu-car b { font-size:17px; letter-spacing:.11em; }
+.menu-car b i { color:var(--aksen); font-style:normal; }
+.car-spec { margin-left:auto; color:rgba(247,244,238,.56); font-size:10px; letter-spacing:.12em; }
+.car-spec b { color:var(--aksen); padding:0 5px; }
+.menu-hint { margin-top:24px; color:rgba(247,244,238,.4); font-size:9px; letter-spacing:.13em; }
+.menu-hint span { color:var(--aksen); padding:0 8px; }
+@media(max-width:600px) { #menu-awal { background:linear-gradient(90deg,rgba(7,9,13,.92),rgba(7,9,13,.5)),linear-gradient(0deg,rgba(7,9,13,.65),transparent); padding:22px; } .menu-copy { padding:25px 0; } .menu-season { font-size:9px; } .car-spec { display:none; } }
+
 html,
 body {
   margin: 0;
@@ -427,7 +468,7 @@ body.siap #lapisan-hud {
   position: fixed;
   top: 106px;
   right: 22px;
-  z-index: 20;
+  z-index: 31;
   color: var(--teks);
   font-family: var(--font-hud);
 }
