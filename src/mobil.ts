@@ -515,7 +515,7 @@ export async function setupMobil(
           ? -signNonZero(inputBelok)
           : 0
     const jarak = modeSinematik ? 5.75 - driftFactor * 0.45 : 6.4 - driftFactor * 0.35
-    const tinggi = modeSinematik ? 1.04 + speedFactor * 0.16 : 1.42 + speedFactor * 0.22
+    const tinggi = modeSinematik ? 2.4 + speedFactor * 0.16 : 2.8 + speedFactor * 0.22
     const geserDalam = (modeSinematik ? 2.0 : 1.8) * sisiDalam
 
     posisiKamera.set(
@@ -523,11 +523,11 @@ export async function setupMobil(
       tinggiJalan + tinggi,
       posZ - fz * jarak + rz * geserDalam,
     )
-    posisiKamera.y = Math.max(posisiKamera.y, tinggiJalan + 0.62)
+    posisiKamera.y = Math.max(posisiKamera.y, tinggiJalan + 1.8)
 
     kameraTarget.set(
       posX + fx * 2.1,
-      tinggiJalan + 0.9,
+      tinggiJalan + 1.8,
       posZ + fz * 2.1,
     )
 
