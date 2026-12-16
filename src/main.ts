@@ -10,6 +10,8 @@ import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
 import { FPSMonitor } from './optimasi.ts'
+import { susunJalur } from './jalur.ts'
+import { pasangSesi } from './sesi.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
@@ -30,7 +32,6 @@ const kualitasGrafik = document.querySelector<HTMLSelectElement>('#kualitas-graf
 const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-grafik')
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
-const menuAwal = document.querySelector<HTMLElement>('#menu-awal')
 const tombolMulai = document.querySelector<HTMLButtonElement>('#mulai-arena')!
 const kartuPeta = document.querySelectorAll<HTMLButtonElement>('[data-peta]')
 const sesi = document.querySelector<HTMLSelectElement>('#sesi')!
@@ -288,8 +289,9 @@ function perbaruiHud(
 function siapkanPeta(model: THREE.Group) {
   const lintasan = buatLintasan(model)
   const tabrakan = buatTabrakan(model)
+  const jalur = susunJalur(lintasan, model)
   gabungkanModelStatis(model)
-  return { model, lintasan, tabrakan }
+  return { model, lintasan, tabrakan, jalur }
 }
 
 async function mulai(): Promise<void> {
@@ -309,7 +311,8 @@ async function mulai(): Promise<void> {
     pilihan = peta
     tombolMulai.disabled = true
     sesi.options[1].disabled = peta === 'teluk'
-    if (peta === 'teluk') sesi.value = 'manual'
+    if (peta === 'teluk' && sesi.value === 'showcase') sesi.value = 'manual'
+    if (peta === 'arena' && ['time', 'lawan', 'daring'].includes(sesi.value)) sesi.value = 'manual'
     kartuPeta.forEach(kartu => {
       const dipilih = kartu.dataset.peta === peta
       kartu.classList.toggle('aktif', dipilih)
@@ -339,19 +342,16 @@ async function mulai(): Promise<void> {
     }
     statusPeta.textContent = ''
     tombolMulai.disabled = false
+    sesi.dispatchEvent(new Event('change'))
   }
   kartuPeta.forEach(kartu => kartu.addEventListener('click', () => {
     void pilihPeta(kartu.dataset.peta === 'teluk' ? 'teluk' : 'arena')
   }))
   await pilihPeta('arena')
-  tombolMulai.addEventListener('click', () => {
-    mobil.mulaiGameplay(sesi.value === 'showcase')
-    if (panelGrafik) panelGrafik.hidden = true
-    tombolGrafik?.setAttribute('aria-expanded', 'false')
-    menuAwal?.classList.add('tutup')
-    menuAwal?.setAttribute('inert', '')
-    document.body.classList.add('bermain')
-  }, { once: true })
+  const pengendali = pasangSesi({
+    scene, mobil, kamera, peta: () => pilihan, lintasan: () => aktif.lintasan,
+    jalur: () => aktif.jalur, pilihPeta,
+  })
 
   // Tampilkan HUD dan singkirkan layar pemuatan setelah aset siap.
   hud.pemuatan?.classList.add('selesai')
@@ -366,7 +366,7 @@ async function mulai(): Promise<void> {
     const delta = Math.min(jam.getDelta(), 0.05)
     waktu += delta
 
-    mobil.update(delta, kamera)
+    pengendali.update(delta)
     aktif.tabrakan.perbarui(delta)
     dunia.perbaruiMatahari(mobil.posisi)
 
@@ -390,6 +390,7 @@ async function mulai(): Promise<void> {
     }
 
     fpsMonitor.tick()
+    pengendali.gambarHud()
 
     gradePass.uniforms.waktu.value = waktu
     komposer?.render(delta)

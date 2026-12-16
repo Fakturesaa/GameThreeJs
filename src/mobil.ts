@@ -5,6 +5,9 @@ import type { Tabrakan } from './tabrakan.ts'
 import { tingkatkanKualitasTekstur } from './world.ts'
 import { AsapBan, JejakBan } from './efek.ts'
 import { siapkanRoda, type RigRoda } from './roda.ts'
+import { catBodi, SPEK_AWAL } from './garasi.ts'
+import { langkahGigi, SuaraMesin, type KotakGigi } from './mesin.ts'
+import type { CuplikanMobil, ModeKamera, SpekGarasi } from './jenis.ts'
 
 export interface DataDrift {
   /** Sudut slip absolut dalam derajat. */
@@ -13,6 +16,11 @@ export interface DataDrift {
   kombinasi: number
   kecepatan: number
   gigi: number
+  namaGigi: string
+  rpm: number
+  gas: boolean
+  transmisi: 'auto' | 'manual'
+  kamera: ModeKamera
   sedangDrift: boolean
   sinematik: boolean
   /** 0 = bening, 1 = layar hitam (dipakai untuk transisi sinematik). */
@@ -29,12 +37,32 @@ export interface KontrolMobil {
   mulaiSinematik: () => void
   akhiriSinematik: () => void
   aturUlang: () => void
+  setJeda: (jeda: boolean) => void
+  kembaliKeLobi: () => void
+  terapkanSpek: (spek: SpekGarasi) => void
+  gantiKamera: () => void
+  pindah: (x: number, z: number, arah: number) => void
+  aturPenanganReset: (fn: (() => boolean) | null) => void
+  aturIzinSinematik: (boleh: boolean) => void
+  snapshot: () => CuplikanMobil
+  dorong: (x: number, z: number, kuat: number) => void
+  grup: THREE.Group
+  setVolume: (volume: number) => void
 }
 
 export interface OpsiMobil {
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
   tabrakan?: Tabrakan
+  utama?: boolean
+  izinSinematik?: boolean
+  kontrol?: {
+    gas: string[]
+    rem: string[]
+    kiri: string[]
+    kanan: string[]
+    tangan: string[]
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -153,6 +181,24 @@ export async function setupMobil(
   const sasis = new THREE.Group()
   sasis.name = 'Sasis_Mobil'
   sasis.add(modelMobil)
+  const spekAwal: SpekGarasi = { ...SPEK_AWAL }
+  catBodi(modelMobil, spekAwal.cat)
+  const spoiler = new THREE.Group()
+  spoiler.name = 'Sayap_Garasi'
+  const lebarSayap = Math.max(1.1, ukuranMobil.x * 0.66)
+  const dudukanSayap = new THREE.MeshStandardMaterial({ color: 0x17191d, metalness: 0.55, roughness: 0.4 })
+  const bilahSayap = new THREE.MeshStandardMaterial({ color: spekAwal.cat, metalness: 0.5, roughness: 0.28 })
+  const geometriKaki = new THREE.BoxGeometry(0.09, 0.34, 0.1)
+  const geometriBilah = new THREE.BoxGeometry(lebarSayap, 0.09, 0.34)
+  for (const x of [-lebarSayap * 0.27, lebarSayap * 0.27]) {
+    const kaki = new THREE.Mesh(geometriKaki, dudukanSayap)
+    kaki.position.set(x, ukuranMobil.y * 0.5 + 0.16, ukuranMobil.z * 0.36)
+    spoiler.add(kaki)
+  }
+  const bilah = new THREE.Mesh(geometriBilah, bilahSayap)
+  bilah.position.set(0, ukuranMobil.y * 0.5 + 0.34, ukuranMobil.z * 0.36)
+  spoiler.add(bilah)
+  sasis.add(spoiler)
 
   const mobil = new THREE.Group()
   mobil.name = 'Mobil_Pemain'
@@ -167,6 +213,7 @@ export async function setupMobil(
     new THREE.Vector3(-.86, 0, 1.57), new THREE.Vector3(.86, 0, 1.57),
   ]
   sasis.position.y = -Math.min(...tapak.map(t => t.y))
+  const tinggiSasisAwal = sasis.position.y
   if (opsi.renderer) tingkatkanKualitasTekstur(mobil, opsi.renderer)
 
   const asap = new AsapBan(scene)
@@ -179,7 +226,14 @@ export async function setupMobil(
   let modeSinematik = false
   let demoTersedia = true
   let gameplayAktif = false
+  let permainanDijeda = false
   let lapisan = 0
+  let spek: SpekGarasi = spekAwal
+  const kotakGigi: KotakGigi = { indeks: 1, rpm: 880 }
+  const suaraMesin = new SuaraMesin()
+  let pindahNaik = false
+  let pindahTurun = false
+  let penanganReset: (() => boolean) | null = null
 
   const spawn = posisiDiJalur(lintasan)
   let posX = spawn.posisi.x
@@ -210,6 +264,11 @@ export async function setupMobil(
     kombinasi: 1,
     kecepatan: 0,
     gigi: 1,
+    namaGigi: '1',
+    rpm: 880,
+    gas: false,
+    transmisi: spek.transmisi,
+    kamera: spek.kamera,
     sedangDrift: false,
     sinematik: false,
     kegelapan: 0,
@@ -277,6 +336,16 @@ export async function setupMobil(
     inputBelok = 0
     dataDrift.skor = 0
     dataDrift.kombinasi = 1
+    kotakGigi.indeks = 1
+    kotakGigi.rpm = 880
+    dataDrift.gigi = 1
+    dataDrift.namaGigi = '1'
+    dataDrift.rpm = 880
+    dataDrift.kecepatan = 0
+    dataDrift.sudut = 0
+    dataDrift.gas = false
+    dataDrift.sedangDrift = false
+    dataDrift.sinematik = false
     mobil.position.set(posX, tinggiMobil, posZ)
     mobil.rotation.y = rotasiY
     sasis.rotation.set(0, 0, 0)
@@ -310,8 +379,28 @@ export async function setupMobil(
     kameraSiap = false
   }
 
+  function terapkanSpek(spekBaru: SpekGarasi): void {
+    spek = { ...SPEK_AWAL, ...spekBaru }
+    catBodi(modelMobil, spek.cat)
+    bilah.material.color.set(spek.cat)
+    spoiler.visible = spek.sayap > 0.02
+    spoiler.scale.set(0.72 + spek.sayap * 0.42, 0.6 + spek.sayap * 0.55, 0.72 + spek.sayap * 0.42)
+    sasis.position.y = tinggiSasisAwal
+    dataDrift.transmisi = spek.transmisi
+    dataDrift.kamera = spek.kamera
+    kameraSiap = false
+  }
+
+  const daftarKamera: ModeKamera[] = ['kejar', 'kap', 'bumper', 'orbit']
+  function gantiKamera(): void {
+    const berikut = (daftarKamera.indexOf(spek.kamera) + 1) % daftarKamera.length
+    spek = { ...spek, kamera: daftarKamera[berikut] }
+    dataDrift.kamera = spek.kamera
+    kameraSiap = false
+  }
+
   window.addEventListener('keydown', (e) => {
-    if (!gameplayAktif) return
+    if (!gameplayAktif || permainanDijeda || (e.target instanceof HTMLElement && e.target.matches('input,select,textarea'))) return
     const kunci = e.key.toLowerCase()
     tombol.add(kunci)
     if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault()
@@ -326,8 +415,11 @@ export async function setupMobil(
     }
     if (kunci === 'r' && !e.repeat) {
       if (modeSinematik) mulaiSinematik()
-      else aturUlang()
+      else if (!penanganReset?.()) aturUlang()
     }
+    if (kunci === 'v' && !e.repeat) gantiKamera()
+    if (kunci === 'e' && !e.repeat) pindahNaik = true
+    if (kunci === 'q' && !e.repeat) pindahTurun = true
     // F1 untuk toggle tutorial controls
     if (e.key === 'F1' || e.key === 'F2') {
       e.preventDefault()
@@ -349,7 +441,8 @@ export async function setupMobil(
     if (!kunci) return
     const tekanTombol = (e: PointerEvent): void => {
       e.preventDefault()
-      if (!gameplayAktif) return
+      if (!gameplayAktif || permainanDijeda) return
+      if (kunci === 'r') { if (!penanganReset?.()) aturUlang(); return }
       tombol.add(kunci)
       el.classList.add('aktif')
       if (modeSinematik) akhiriSinematik()
@@ -415,6 +508,15 @@ export async function setupMobil(
     const kanan = tekanSembarang('d', 'arrowright')
     const rem = tekan(' ')
     const gas = maju
+    const hasilGigi = langkahGigi(kotakGigi, delta, kecepatanManual, gas, spek.transmisi === 'manual', pindahNaik, pindahTurun,
+      (spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160) / 3.6)
+    pindahNaik = false
+    pindahTurun = false
+    dataDrift.rpm = hasilGigi.rpm
+    dataDrift.gigi = hasilGigi.indeks
+    dataDrift.namaGigi = hasilGigi.nama
+    dataDrift.gas = gas
+    suaraMesin.blipPindah(hasilGigi.indeks)
     const inputTarget = kiri && !kanan ? 1 : kanan && !kiri ? -1 : 0
 
     inputBelok += (inputTarget - inputBelok) * (1 - Math.exp(-9 * delta))
@@ -423,7 +525,8 @@ export async function setupMobil(
     if (rem) {
       kecepatanManual = Math.max(0, kecepatanManual - 9.5 * delta)
     } else if (gas) {
-      kecepatanManual = Math.min(kecepatanManual + 10.5 * (1 - .36 * gravel) * delta, 46)
+      const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45)
+      kecepatanManual += (kecepatanManual < hasilGigi.batas ? akselerasi : -6) * (1 - .36 * gravel) * delta
     } else if (mundur) {
       if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * delta)
       else kecepatanManual = Math.max(kecepatanManual - 6.5 * delta, -9)
@@ -459,6 +562,7 @@ export async function setupMobil(
       grip = gas ? 2.05 : 3.2
     }
     grip *= 1 - .52 * gravel
+    grip *= (spek.ban === 'jalan' ? 1.3 : spek.ban === 'semi' ? 1.1 : 0.88) * (1 + spek.sayap * kecepatanAbs / 240)
     if (mundurAktif) grip = 9
     if (kecepatanAbs < 1.2) grip = 12
     if (!mundurAktif) {
@@ -572,6 +676,18 @@ export async function setupMobil(
       posZ + fz * 1.4,
     )
 
+    if (spek.kamera === 'kap' || spek.kamera === 'bumper') {
+      const fmx = -Math.sin(rotasiY), fmz = -Math.cos(rotasiY)
+      const kap = spek.kamera === 'kap'
+      posisiKamera.set(posX + fmx * 1.5, tinggiJalan + (kap ? 1.3 : 0.65), posZ + fmz * 1.5)
+      kameraTarget.set(posX + fmx * 25, tinggiJalan + 1, posZ + fmz * 25)
+      kameraSiap = false
+    } else if (spek.kamera === 'orbit') {
+      const orbit = rotasiY + waktuAnimasi * 0.15
+      posisiKamera.set(posX + Math.sin(orbit) * 8, tinggiJalan + 4.8, posZ + Math.cos(orbit) * 8)
+      kameraTarget.set(posX, tinggiJalan + 0.8, posZ)
+    }
+
     if (!kameraSiap) {
       posisiKameraHalus.copy(posisiKamera)
       targetKameraHalus.copy(kameraTarget)
@@ -618,18 +734,58 @@ export async function setupMobil(
       aturUlang()
     },
     mulaiGameplay(showcase): void {
+      modeSinematik = false
+      permainanDijeda = false
       if (showcase && demoTersedia) {
         modeSinematik = true
         kameraSiap = false
       }
       gameplayAktif = true
+      try { suaraMesin.mulai() } catch { /* Web Audio opsional. */ }
     },
     mulaiSinematik,
     akhiriSinematik,
     aturUlang,
+    setJeda(jeda): void {
+      if (permainanDijeda !== jeda) tombol.clear()
+      permainanDijeda = jeda
+      if (jeda) { pindahNaik = false; pindahTurun = false; suaraMesin.diam() }
+    },
+    kembaliKeLobi(): void {
+      gameplayAktif = false
+      permainanDijeda = false
+      modeSinematik = false
+      dataDrift.kegelapan = 0
+      lapisan = 0
+      tombol.clear()
+      suaraMesin.diam()
+      aturUlang()
+    },
+    terapkanSpek,
+    gantiKamera,
+    pindah(x, z, arah): void {
+      posX = x; posZ = z; rotasiY = arah; arahGerak = arah
+      const permukaan = cariPermukaanJalan(lintasan, x, z, 10)
+      tinggiMobil = tinggiJalan = permukaan?.tinggi ?? lintasan.tinggi
+      kecepatanManual = kecepatanTampil = kecepatan = lajuYaw = 0
+      sudutDriftAktif = 0
+      dataDrift.kombinasi = 1
+      mobil.position.set(posX, tinggiMobil, posZ)
+      mobil.rotation.y = rotasiY
+      posisiPengungkapan.copy(mobil.position)
+      kameraSiap = false
+      jejak.putus()
+    },
+    aturPenanganReset(fn): void { penanganReset = fn },
+    aturIzinSinematik(boleh): void { demoTersedia = boleh },
+    snapshot(): CuplikanMobil { return { x: posX, y: tinggiMobil, z: posZ, rot: rotasiY, kmh: dataDrift.kecepatan } },
+    dorong(x, z, kuat): void { posX += x * kuat; posZ += z * kuat; kecepatanManual *= 0.98 },
+    grup: mobil,
+    setVolume(volume): void { suaraMesin.volume = THREE.MathUtils.clamp(volume, 0, 1) },
 
     update(delta: number, kamera: THREE.PerspectiveCamera): void {
       const dt = Math.min(delta, 0.05)
+      if (permainanDijeda) { suaraMesin.diam(); return }
       if (!gameplayAktif) {
         mobil.position.set(posX, tinggiMobil, posZ)
         mobil.rotation.y = rotasiY
@@ -670,7 +826,7 @@ export async function setupMobil(
       getarBodi = Math.sin(waktuAnimasi * 19.0) * 0.0035 * (0.25 + driftFactor) +
         Math.sin(waktuAnimasi * 33.0 + 1.2) * 0.0018 * driftFactor
       const kompresi = driftFactor * 0.012 + (gas ? 0.012 : 0) + (ngerem ? 0.03 : 0)
-      yBodi += (yDasarBodi - kompresi + getarBodi - yBodi) * (1 - Math.exp(-8 * dt))
+      yBodi += (yDasarBodi + (spek.tinggi - 0.5) * 0.18 - kompresi + getarBodi - yBodi) * (1 - Math.exp(-8 * dt))
       modelMobil.rotation.z = gulirBodi
       modelMobil.rotation.x = anggukBodi
       modelMobil.position.y = yBodi
@@ -722,7 +878,13 @@ export async function setupMobil(
         dataDrift.kombinasi = Math.max(1, dataDrift.kombinasi - dt * 0.8)
       }
       dataDrift.kecepatan = kecepatanAbs * 3.6
-      dataDrift.gigi = gigiDariKecepatan(dataDrift.kecepatan)
+      if (modeSinematik) {
+        dataDrift.gigi = gigiDariKecepatan(dataDrift.kecepatan)
+        dataDrift.namaGigi = String(dataDrift.gigi)
+        dataDrift.rpm = 4200 + Math.min(3200, dataDrift.kecepatan * 15)
+        dataDrift.gas = true
+      }
+      suaraMesin.perbarui(dataDrift.rpm, dataDrift.gas, false)
       dataDrift.sinematik = modeSinematik
 
       // Asap tebal dari kedua roda belakang.
