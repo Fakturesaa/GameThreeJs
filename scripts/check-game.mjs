@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { buatLintasan, cariPermukaanJalan } from '../src/lintasan.ts'
+import { susunJalur, buatGerbang, silangGerbang } from '../src/jalur.ts'
+import { Balapan } from '../src/balapan.ts'
+import { Armada } from '../src/lawan.ts'
+import { langkahGigi } from '../src/mesin.ts'
+
+globalThis.self = globalThis
+const storage = new Map()
+globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) }
+globalThis.createImageBitmap = async () => ({ width: 512, height: 512 })
+GLTFLoader.prototype.loadAsync = function (url) {
+  const bytes = readFileSync(new URL('../public' + url, import.meta.url))
+  return this.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+}
+const { scene: map } = await new GLTFLoader().loadAsync('/assets/mandalika_circuit.glb')
+const box = new THREE.Box3().setFromObject(map)
+map.position.copy(box.getCenter(new THREE.Vector3())).negate()
+map.position.y = -box.min.y
+const track = buatLintasan(map)
+const route = susunJalur(track, map)
+assert(route.tertutup)
+assert(Math.abs(route.panjang - 4000) < 2)
+assert.equal(route.titik.length, 2000)
+for (const p of route.titik) assert(cariPermukaanJalan(track, p.x, p.z, 0.01))
+const gates = buatGerbang(route, track.lebar)
+assert.equal(gates.length, 8)
+const g = gates[0]
+assert(silangGerbang(g, g.x - g.dx, g.z - g.dz, g.x + g.dx, g.z + g.dz))
+assert(!silangGerbang(g, g.x + g.dx, g.z + g.dz, g.x - g.dx, g.z - g.dz))
+const scene = new THREE.Scene()
+const race = new Balapan(scene)
+race.muat('teluk', route, track.lebar)
+const start = route.titik[0]
+const step = (dt, p = start, pause = false, opponents = []) => race.perbarui(dt, p.x, p.y, p.z, 0, 0, opponents, pause)
+race.mulai('time', start.x, start.z)
+assert.equal(step(1, start, true).hitung, 3)
+assert.equal(step(3).waktuSesi, 0)
+assert.equal(step(1, start, true).waktuSesi, 0)
+// A later checkpoint cannot be used to skip the first.
+const skip = gates[3]
+race.teleport(skip.x - skip.dx, skip.z - skip.dz)
+assert.equal(step(0.1, { x: skip.x + skip.dx, y: skip.y, z: skip.z + skip.dz }).cp, 1)
+race.mulai('time', start.x, start.z, 0)
+let result
+for (let lap = 0; lap < 3; lap++) {
+  for (let i = 1; i <= route.titik.length; i++) result = step(route.panjang / route.titik.length / 30, route.titik[i % route.titik.length])
+}
+assert(result.selesai)
+assert.equal(result.lap, 3)
+assert(result.waktuTerbaik > 130 && result.waktuTerbaik < 135)
+race.mulai('manual', start.x, start.z)
+assert.equal(step(20).waktuSesi, 0)
+assert.equal(scene.getObjectByName('Gerbang').visible, false)
+race.mulai('drift', start.x, start.z, 0)
+assert(!step(89).selesai)
+assert(step(1).selesai)
+
+let gear = { indeks: 1, rpm: 880 }
+for (let i = 0; i < 20; i++) langkahGigi(gear, 0.05, 20, true, true, false, false, 55)
+assert.equal(gear.indeks, 1)
+langkahGigi(gear, 0.05, 20, true, true, true, false, 55)
+assert.equal(gear.indeks, 2)
+gear = { indeks: 1, rpm: 880 }
+langkahGigi(gear, 0.05, 20, true, false, false, false, 55)
+assert.equal(gear.indeks, 2)
+assert.equal(langkahGigi(gear, 0.05, -3, false, false, false, false, 55).nama, 'R')
+
+const ai = new Armada()
+await ai.siapkan(scene, 3, route)
+assert.equal(ai.titik().length, 3)
+const frozen = ai.titik()
+ai.perbarui(2, route, gates, start, true)
+assert.deepEqual(ai.titik(), frozen)
+let racers
+for (let i = 0; i < 16000; i++) {
+  racers = ai.perbarui(0.05, route, gates, { x: 9999, z: 9999 }, false)
+  if (i % 100 === 0) for (const p of ai.titik()) assert(cariPermukaanJalan(track, p.x, p.z, 0.1))
+  if (racers.every(p => p.lap === 3)) break
+}
+assert(racers.every(p => p.lap === 3), JSON.stringify(racers))
+ai.bersihkan(scene)
+assert.equal(ai.titik().length, 0)
+console.log('PASS: route 4 km, ordered checkpoints, 3 laps, pause, Free Drive, Drift Challenge, gearbox, AI 3 laps and cleanup.')

@@ -10,8 +10,8 @@ import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
 import { FPSMonitor } from './optimasi.ts'
-import { bacaRute } from './putaran.ts'
-import { buatHudSirkuit } from './hudSirkuit.ts'
+import { susunJalur } from './jalur.ts'
+import { pasangSesi } from './sesi.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
@@ -32,7 +32,6 @@ const kualitasGrafik = document.querySelector<HTMLSelectElement>('#kualitas-graf
 const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-grafik')
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
-const menuAwal = document.querySelector<HTMLElement>('#menu-awal')
 const tombolMulai = document.querySelector<HTMLButtonElement>('#mulai-arena')!
 const kartuPeta = document.querySelectorAll<HTMLButtonElement>('[data-peta]')
 const sesi = document.querySelector<HTMLSelectElement>('#sesi')!
@@ -289,10 +288,10 @@ function perbaruiHud(
 
 function siapkanPeta(model: THREE.Group) {
   const lintasan = buatLintasan(model)
-  const rute = lintasan.batasFisik ? bacaRute(model) : undefined
   const tabrakan = buatTabrakan(model)
+  const jalur = susunJalur(lintasan, model)
   gabungkanModelStatis(model)
-  return { model, lintasan, tabrakan, rute }
+  return { model, lintasan, tabrakan, jalur }
 }
 
 async function mulai(): Promise<void> {
@@ -302,9 +301,7 @@ async function mulai(): Promise<void> {
   const arena = siapkanPeta(dunia.model)
   let aktif = arena
   let teluk: Promise<typeof arena> | undefined
-  let sirkuit: ReturnType<typeof buatHudSirkuit> | undefined
   const mobil = await setupMobil(scene, arena.lintasan, {
-    saatReset: () => sirkuit?.reset(),
     renderer,
     manajer,
     tabrakan: arena.tabrakan,
@@ -314,7 +311,8 @@ async function mulai(): Promise<void> {
     pilihan = peta
     tombolMulai.disabled = true
     sesi.options[1].disabled = peta === 'teluk'
-    if (peta === 'teluk') sesi.value = 'manual'
+    if (peta === 'teluk' && sesi.value === 'showcase') sesi.value = 'manual'
+    if (peta === 'arena' && ['time', 'lawan', 'daring'].includes(sesi.value)) sesi.value = 'manual'
     kartuPeta.forEach(kartu => {
       const dipilih = kartu.dataset.peta === peta
       kartu.classList.toggle('aktif', dipilih)
@@ -344,64 +342,15 @@ async function mulai(): Promise<void> {
     }
     statusPeta.textContent = ''
     tombolMulai.disabled = false
+    sesi.dispatchEvent(new Event('change'))
   }
   kartuPeta.forEach(kartu => kartu.addEventListener('click', () => {
     void pilihPeta(kartu.dataset.peta === 'teluk' ? 'teluk' : 'arena')
   }))
   await pilihPeta('arena')
-  const dialog = document.querySelector<HTMLDialogElement>('#menu-jeda')!
-  const tombolJeda = document.querySelector<HTMLButtonElement>('#tombol-jeda')!
-  let awalJeda: number | null = null
-  let totalJeda = 0
-
-  function bukaJeda() {
-    if (awalJeda !== null || !document.body.classList.contains('bermain')) return
-    if (panelGrafik) panelGrafik.hidden = true
-    tombolGrafik?.setAttribute('aria-expanded', 'false')
-    awalJeda = performance.now()
-    mobil.jeda(true)
-    dialog.returnValue = 'lanjut'
-    dialog.showModal()
-  }
-  tombolJeda.addEventListener('click', bukaJeda)
-  window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.repeat || dialog.open) return
-    const bantuan = document.getElementById('tutorial-overlay')
-    if (bantuan && bantuan.style.display === 'block') {
-      bantuan.style.display = 'none'
-      return
-    }
-    e.preventDefault()
-    bukaJeda()
-  })
-  dialog.addEventListener('close', () => {
-    if (awalJeda === null) return
-    totalJeda += performance.now() - awalJeda
-    awalJeda = null
-    if (dialog.returnValue !== 'lobi') {
-      mobil.jeda(false)
-      tombolJeda.blur()
-      return
-    }
-    sirkuit?.tutup()
-    sirkuit = undefined
-    mobil.kembaliKeLobi()
-    perbaruiHud(mobil.drift)
-    document.body.classList.remove('bermain')
-    menuAwal?.classList.remove('tutup')
-    menuAwal?.removeAttribute('inert')
-    tombolMulai.focus()
-  })
-  tombolMulai.addEventListener('click', () => {
-    if (document.body.classList.contains('bermain')) return
-    totalJeda = 0
-    if (aktif.rute) sirkuit = buatHudSirkuit(aktif.rute, scene)
-    mobil.mulaiGameplay(sesi.value === 'showcase')
-    if (panelGrafik) panelGrafik.hidden = true
-    tombolGrafik?.setAttribute('aria-expanded', 'false')
-    menuAwal?.classList.add('tutup')
-    menuAwal?.setAttribute('inert', '')
-    document.body.classList.add('bermain')
+  const pengendali = pasangSesi({
+    scene, mobil, kamera, peta: () => pilihan, lintasan: () => aktif.lintasan,
+    jalur: () => aktif.jalur, pilihPeta,
   })
 
   // Tampilkan HUD dan singkirkan layar pemuatan setelah aset siap.
@@ -415,11 +364,9 @@ async function mulai(): Promise<void> {
 
   renderer.setAnimationLoop(() => {
     const delta = Math.min(jam.getDelta(), 0.05)
-    if (awalJeda !== null) return
     waktu += delta
 
-    mobil.update(delta, kamera)
-    sirkuit?.perbarui(mobil.posisi, performance.now() - totalJeda)
+    pengendali.update(delta)
     aktif.tabrakan.perbarui(delta)
     dunia.perbaruiMatahari(mobil.posisi)
 
@@ -443,6 +390,7 @@ async function mulai(): Promise<void> {
     }
 
     fpsMonitor.tick()
+    pengendali.gambarHud()
 
     gradePass.uniforms.waktu.value = waktu
     komposer?.render(delta)
