@@ -51,6 +51,7 @@ export interface KontrolMobil {
 }
 
 export interface OpsiMobil {
+  saatReset?: () => void
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
   tabrakan?: Tabrakan

@@ -3,11 +3,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { catBodi } from './garasi.ts'
 import { silangGerbang, type Gerbang, type HasilJalur } from './jalur.ts'
 import type { PesertaBalap } from './balapan.ts'
+import { buatMobilLawan } from './modelLawan.ts'
+import { cariPermukaanJalan, type Lintasan } from './lintasan.ts'
 
 interface MobilLawan {
   nama: string
   warna: string
   grup: THREE.Group
+  roda: THREE.Object3D[]
   indeks: number
   laju: number
   lap: number
@@ -55,23 +58,32 @@ export class Armada {
   private mobil: MobilLawan[] = []
   private sumber: THREE.Group | null = null
   private hantu: THREE.Group | null = null
+  private lintasan: Lintasan | null = null
 
-  async siapkan(scene: THREE.Scene, jumlah: number, jalur: HasilJalur): Promise<void> {
+  private tinggiJalan(x: number, z: number, cadangan: number): number {
+    return (this.lintasan ? cariPermukaanJalan(this.lintasan, x, z, 1)?.tinggi : undefined) ?? cadangan
+  }
+
+  async siapkan(scene: THREE.Scene, jumlah: number, jalur: HasilJalur, lintasan: Lintasan): Promise<void> {
     this.bersihkan(scene)
+    this.lintasan = lintasan
     if (jumlah <= 0 || jalur.titik.length < 4) return
-    this.sumber ??= await muatModel()
     for (let i = 0; i < jumlah; i++) {
       const info = WARNA[i % WARNA.length]
-      const grup = siapkanModel(this.sumber, info.warna)
+      const grup = await buatMobilLawan(info.warna)
+      const roda: THREE.Object3D[] = []
+      grup.traverse(obj => { if (/^wheel_(fl|fr|rl|rr)$/.test(obj.name)) roda.push(obj) })
       const titik = jalur.titik[0]
       const offset = (i - 1) * 3
       grup.position.set(titik.x - titik.dz * offset, titik.y, titik.z + titik.dx * offset)
+      grup.position.y = this.tinggiJalan(grup.position.x, grup.position.z, titik.y) + 0.025
       grup.rotation.y = Math.atan2(-titik.dx, -titik.dz)
       scene.add(grup)
       this.mobil.push({
         nama: info.nama,
         warna: info.warna,
         grup,
+        roda,
         indeks: 0,
         laju: 0,
         lap: 0,
@@ -139,8 +151,10 @@ export class Armada {
       mobil.x = x
       mobil.z = z
       mobil.jarakLap += Math.hypot(x - xLama, z - zLama)
-      mobil.grup.position.set(x, dasar.y, z)
+      const tinggi = this.tinggiJalan(x, z, THREE.MathUtils.lerp(dasar.y, depan.y, u))
+      mobil.grup.position.set(x, tinggi + 0.025, z)
       mobil.grup.rotation.y = Math.atan2(-dasar.dx, -dasar.dz)
+      for (const roda of mobil.roda) roda.rotation.x -= mobil.laju * dt / 0.34
       if (gerbang.length) {
         const g = gerbang[mobil.cp % gerbang.length]
         if (g && silangGerbang(g, xLama, zLama, x, z)) {
@@ -190,11 +204,16 @@ export class Armada {
   bersihkan(scene: THREE.Scene): void {
     for (const mobil of this.mobil) {
       scene.remove(mobil.grup)
+      const bahan = new Set<THREE.Material>()
       mobil.grup.traverse(obj => {
-        if (obj instanceof THREE.Mesh) for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) m.dispose()
+        if (!(obj instanceof THREE.Mesh)) return
+        // Geometri dibagi dengan model HD yang di-cache untuk sesi berikutnya.
+        for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) bahan.add(m)
       })
+      for (const m of bahan) m.dispose()
     }
     this.mobil = []
+    this.lintasan = null
     this.taruhHantu(null)
   }
 }

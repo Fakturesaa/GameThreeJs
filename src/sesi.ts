@@ -168,7 +168,7 @@ export function pasangSesi(opsi: {
         const t = jalur.titik[0]
         mobil.pindah(t.x + t.dx * 3, t.z + t.dz * 3, Math.atan2(-t.dx, -t.dz))
       }
-      if (mode === 'lawan') await armada.siapkan(scene, 3, jalur)
+      if (mode === 'lawan') await armada.siapkan(scene, 3, jalur, opsi.lintasan())
       if (mode === 'time') await armada.siapkanHantu(scene)
       if (mode === 'daring') {
         await daring.sambung(el<HTMLInputElement>('kode-room').value, garasi.spek().nama, garasi.spek().cat)
