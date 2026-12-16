@@ -24,6 +24,7 @@ export interface KontrolMobil {
   kecepatan: number
   posisi: THREE.Vector3
   drift: DataDrift
+  mulaiGameplay: () => void
   mulaiSinematik: () => void
   akhiriSinematik: () => void
   aturUlang: () => void
@@ -170,7 +171,8 @@ export async function setupMobil(
   const tekanSembarang = (...kunci: string[]) => kunci.some((k) => tekan(k))
 
   let modeSinematik = true
-  let lapisan = 1
+  let gameplayAktif = false
+  let lapisan = 0
 
   const spawn = posisiDiJalur(lintasan)
   let posX = spawn.posisi.x
@@ -202,7 +204,7 @@ export async function setupMobil(
     gigi: 1,
     sedangDrift: false,
     sinematik: true,
-    kegelapan: 1,
+    kegelapan: 0,
   }
 
   // Lampu rem.
@@ -297,6 +299,7 @@ export async function setupMobil(
   }
 
   window.addEventListener('keydown', (e) => {
+    if (!gameplayAktif) return
     const kunci = e.key.toLowerCase()
     tombol.add(kunci)
     if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault()
@@ -334,6 +337,7 @@ export async function setupMobil(
     if (!kunci) return
     const tekanTombol = (e: PointerEvent): void => {
       e.preventDefault()
+      if (!gameplayAktif) return
       tombol.add(kunci)
       el.classList.add('aktif')
       if (modeSinematik) akhiriSinematik()
@@ -515,13 +519,15 @@ export async function setupMobil(
 
     // Kamera berada di sisi dalam tikungan: sudut mobil terlihat jelas,
     // asap tidak menutupi lensa, dan tikungan peta tetap masuk bingkai.
+    const sisiSlip = -signNonZero(sudutDriftAktif) * THREE.MathUtils.smoothstep(
+      Math.abs(sudutDriftAktif), 0.08, 0.34,
+    )
+    const sisiSetir = -signNonZero(inputBelok) * THREE.MathUtils.smoothstep(
+      Math.abs(inputBelok), 0.08, 0.5,
+    ) * 0.35
     const sisiDalam = modeSinematik
       ? 1
-      : Math.abs(sudutDriftAktif) > 0.12
-        ? -signNonZero(sudutDriftAktif)
-        : Math.abs(inputBelok) > 0.08
-          ? -signNonZero(inputBelok)
-          : 0
+      : THREE.MathUtils.clamp(sisiSlip + sisiSetir, -1, 1)
     const jarak = modeSinematik ? 3.0 - driftFactor * 0.45 : 3.2 - driftFactor * 0.35
     const tinggi = modeSinematik ? 3.0 + speedFactor * 0.16 : 3.5 + speedFactor * 0.22
     const geserDalam = (modeSinematik ? 1.2 : 1.0) * sisiDalam
@@ -544,15 +550,15 @@ export async function setupMobil(
       targetKameraHalus.copy(kameraTarget)
       kameraSiap = true
     } else {
-      const ikuti = 1 - Math.exp(-4.4 * delta)
+      const ikuti = 1 - Math.exp(-3.4 * delta)
       posisiKameraHalus.lerp(posisiKamera, ikuti)
-      targetKameraHalus.lerp(kameraTarget, 1 - Math.exp(-7.5 * delta))
+      targetKameraHalus.lerp(kameraTarget, 1 - Math.exp(-5.5 * delta))
     }
 
-    const guncang = (driftFactor * 0.014 + speedFactor * 0.007) * Math.min(1, kecepatanAbs / 6)
-    const gx = Math.sin(waktuAnimasi * 31.0) * guncang
-    const gy = Math.sin(waktuAnimasi * 43.0 + 1.3) * guncang * 0.7
-    const gz = Math.sin(waktuAnimasi * 27.0 + 2.1) * guncang * 0.6
+    const guncang = (driftFactor * 0.004 + speedFactor * 0.002) * Math.min(1, kecepatanAbs / 6)
+    const gx = Math.sin(waktuAnimasi * 7.0) * guncang
+    const gy = Math.sin(waktuAnimasi * 9.0 + 1.3) * guncang * 0.5
+    const gz = Math.sin(waktuAnimasi * 6.0 + 2.1) * guncang * 0.35
 
     kamera.position.set(
       posisiKameraHalus.x + gx,
@@ -560,7 +566,7 @@ export async function setupMobil(
       posisiKameraHalus.z + gz,
     )
     kamera.lookAt(targetKameraHalus)
-    const goyanganRoll = Math.sin(waktuAnimasi * 21.0 + 0.7) * driftFactor * 0.004
+    const goyanganRoll = Math.sin(waktuAnimasi * 6.0 + 0.7) * driftFactor * 0.001
     kamera.rotateZ(goyanganRoll)
 
     const targetFov = 55 + driftFactor * 5.5 + speedFactor * 2.5
@@ -577,12 +583,22 @@ export async function setupMobil(
     },
     posisi: posisiPengungkapan,
     drift: dataDrift,
+    mulaiGameplay(): void {
+      gameplayAktif = true
+    },
     mulaiSinematik,
     akhiriSinematik,
     aturUlang,
 
     update(delta: number, kamera: THREE.PerspectiveCamera): void {
       const dt = Math.min(delta, 0.05)
+      if (!gameplayAktif) {
+        mobil.position.set(posX, tinggiMobil, posZ)
+        mobil.rotation.y = rotasiY
+        posisiPengungkapan.copy(mobil.position)
+        perbaruiKamera(0, kamera)
+        return
+      }
       waktuAnimasi += dt
 
       if (modeSinematik) {
