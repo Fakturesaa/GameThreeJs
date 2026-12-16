@@ -1,0 +1,85 @@
+.teluk #hud-atas, .teluk #skor-panel { display: none; }
+.teluk #pengaturan-grafik { top: 196px; right: 20px; text-align: right; }
+.teluk #panel-grafik { text-align: left; max-height: 55vh; overflow: auto; }
+#hud-sirkuit {
+  position: absolute;
+  inset: 20px;
+  font-variant-numeric: tabular-nums;
+  --kaca: rgba(10, 15, 22, .86);
+}
+.peta-sirkuit, .panel-lap {
+  position: absolute;
+  top: 0;
+  width: clamp(200px, 18vw, 252px);
+  padding: 14px 16px;
+  background: var(--kaca);
+  border: 1px solid var(--garis);
+  border-radius: 8px;
+}
+.peta-sirkuit { left: 0; }
+.panel-lap { right: 0; border-top: 3px solid var(--aksen); }
+.judul-sirkuit, .tujuan-lap, .catatan-lap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.judul-sirkuit span, .catatan-lap { color: #c1cbd3; }
+.judul-sirkuit b, #tujuan-lap { color: var(--aksen); }
+#minimap { display: block; width: 100%; margin: 8px auto; }
+.tujuan-lap { border-top: 1px solid var(--garis); padding-top: 8px; font-size: 11px; }
+#waktu-lap { font: 700 clamp(30px, 2.8vw, 38px)/1.25 var(--font-angka); font-variant-numeric: tabular-nums; }
+#progres-lap { display: flex; gap: 4px; margin: 8px 0 12px; }
+#progres-lap i { flex: 1; height: 4px; background: #4b5662; }
+#progres-lap i.lewat { background: var(--aksen); }
+.catatan-lap { line-height: 1.7; font-weight: 400; letter-spacing: 0; }
+.catatan-lap b { color: white; }
+#rekor-lap { color: var(--hijau); }
+#pesan-lap:not(:empty):not([hidden]) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--kaca);
+  color: var(--aksen);
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 780px), (max-height: 540px) {
+  #hud-sirkuit { inset: 8px; }
+  .peta-sirkuit, .panel-lap { width: min(44vw, 168px); padding: 8px; }
+  .judul-sirkuit, .catatan-lap, .tujuan-lap { font-size: 10px; letter-spacing: 0; }
+  #minimap { width: 108px; max-width: 100%; margin: 2px auto; }
+  #waktu-lap { font-size: 23px; }
+  #progres-lap { margin: 4px 0; gap: 2px; }
+  .tujuan-lap { padding-top: 2px; }
+  .teluk #pengaturan-grafik { top: 114px; right: 8px; }
+  .teluk #telemetri { display: none; }
+  .teluk #speedometer-container { right: 12px; bottom: 36px; }
+  #pesan-lap:not(:empty):not([hidden]) { top: 148px; font-size: 11px; }
+}
+@media (pointer: coarse) {
+  .teluk #speedometer-container { bottom: calc(136px + env(safe-area-inset-bottom)); }
+}
+@media (pointer: coarse) and (max-width: 510px) {
+  .teluk #kontrol-sentuh .grup { gap: 4px; }
+  .teluk #kontrol-sentuh .grup-kiri { left: 6px; }
+  .teluk #kontrol-sentuh .grup-kanan { right: 6px; }
+  .teluk #kontrol-sentuh button { width: 14vw; height: 14vw; font-size: 14px; padding: 0; }
+}
+@media (max-height: 540px) {
+  .teluk #speedometer-container { height: 32px; bottom: 12px; right: calc(50% - 70px); width: 140px; }
+  .teluk .speedometer-face, .teluk .speedometer-bg { display: none; }
+  .teluk .speedometer-reading { bottom: 0; background: #0a0f16d9; border-radius: 6px; }
+  .teluk #fps-monitor { bottom: 48px !important; }
+}
+@media (max-height: 540px) and (min-width: 560px) {
+  #pesan-lap:not(:empty):not([hidden]) { top: 4px; }
+}
+@media (max-height: 540px) and (pointer: coarse) and (max-width: 640px) {
+  .teluk #speedometer-container { bottom: 104px; }
+}

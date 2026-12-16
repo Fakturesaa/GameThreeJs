@@ -497,6 +497,48 @@ body.bermain #lapisan-hud {
   font-family: var(--font-hud);
 }
 
+body:not(.bermain) #tombol-jeda { display: none; }
+#pengaturan-grafik { text-align: right; }
+#panel-grafik { text-align: left; }
+#tombol-jeda {
+  background: rgba(12,14,19,.9);
+  border: 1px solid var(--garis);
+  border-radius: 8px;
+  color: var(--teks);
+  font: 600 13px var(--font-hud);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+#tombol-jeda span, .label-jeda { color: var(--aksen); }
+#tombol-jeda:hover, #menu-jeda button:hover { border-color: var(--aksen); }
+#menu-jeda {
+  width: min(360px, 92vw);
+  max-height: 92dvh;
+  padding: clamp(16px, 4vh, 28px);
+  border: 1px solid var(--garis);
+  border-top: 3px solid var(--aksen);
+  border-radius: 12px;
+  background: #10141b;
+  color: var(--teks);
+  font-family: var(--font-hud);
+}
+#menu-jeda::backdrop { background: rgba(4,7,12,.68); backdrop-filter: blur(5px); }
+.label-jeda { font-size: 12px; letter-spacing: .16em; font-weight: 700; }
+#judul-jeda { margin: 8px 0 20px; font-size: 28px; }
+#menu-jeda form { display: grid; gap: 10px; }
+#menu-jeda button {
+  display: flex;
+  justify-content: space-between;
+  background: #222933;
+  color: var(--teks);
+  border: 1px solid var(--garis);
+  border-radius: 6px;
+  padding: 14px 16px;
+  font: 700 16px var(--font-hud);
+  cursor: pointer;
+}
+#menu-jeda button[value="lanjut"] { background: var(--aksen); color: #17110a; }
+#menu-jeda p { margin: 16px 0 0; color: #c1cbd3; font-size: 13px; }
 #tombol-grafik,
 #panel-grafik {
   border: 1px solid var(--garis);
