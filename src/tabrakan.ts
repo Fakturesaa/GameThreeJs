@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { indukKerucut, siapkanKerucut } from './kerucut.ts'
 import { buatPagarSirkuit } from './pagar.ts'
 
 // GLTFLoader membuang titik pada nama node: "Pembatas_Arena.001" -> "Pembatas_Arena001".
@@ -19,18 +20,6 @@ interface Penghalang {
   tengah: THREE.Vector3
   /** Setengah ukuran kotak batas dalam koordinat dunia. */
   setengah: THREE.Vector3
-  objekJungkir?: THREE.Object3D
-  aktif: boolean
-}
-
-interface AnimasiJungkir {
-  objek: THREE.Object3D
-  posisiAwal: THREE.Vector3
-  posisiAkhir: THREE.Vector3
-  rotasiAwal: THREE.Euler
-  rotasiAkhir: THREE.Euler
-  waktu: number
-  durasi: number
 }
 
 export interface HasilTabrakan {
@@ -54,7 +43,10 @@ export interface Tabrakan {
     arahX: number,
     arahZ: number,
     sumbu: number,
+    vx?: number,
+    vz?: number,
   ) => HasilTabrakan
+  reset?: () => void
   perbarui: (delta: number) => void
 }
 
@@ -68,7 +60,7 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   if (akar.getObjectByName('Guardrails_Left')) return buatPagarSirkuit(akar)
 
   const penghalang: Penghalang[] = []
-  const animasiJungkir: AnimasiJungkir[] = []
+  const kerucut = siapkanKerucut(akar)
   const sel = new Map<number, number[]>()
   const kotakDunia = new THREE.Box3()
 
@@ -77,7 +69,7 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
     if (!mesh.isMesh || !mesh.geometry) return
     // Di GLB, nama "Pembatas_Arena" ada pada node induk; mesh geometri
     // anaknya hanya bernama Cube.887, Cube.889, dan seterusnya.
-    if (!namaPenghalang(mesh)) return
+    if (indukKerucut(mesh) || !namaPenghalang(mesh)) return
 
     mesh.geometry.computeBoundingBox()
     const kotakLokal = mesh.geometry.boundingBox
@@ -89,18 +81,9 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
     // Penghalang tipis tetap perlu collider. Abaikan hanya mesh kecil pada
     // kedua sumbu horizontal, seperti detail dekoratif.
     if (ukuranDunia.x < 0.4 && ukuranDunia.z < 0.4) return
-    let objekJungkir: THREE.Object3D | undefined
-    for (let induk: THREE.Object3D | null = mesh; induk; induk = induk.parent) {
-      if (/^Pembatas_Arena_Kerucut(?:[_.\d]|$)/i.test(induk.name)) {
-        objekJungkir = induk
-        break
-      }
-    }
     const data: Penghalang = {
       tengah: kotakDunia.getCenter(new THREE.Vector3()),
       setengah: ukuranDunia.multiplyScalar(0.5),
-      objekJungkir,
-      aktif: true,
     }
     const indeks = penghalang.push(data) - 1
 
@@ -140,7 +123,6 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
           kunjungan[indeks] = cap
 
           const p = penghalang[indeks]
-          if (!p.aktif) continue
           const lx = px - p.tengah.x
           const lz = pz - p.tengah.z
           const batasX = p.setengah.x + radius
@@ -154,29 +136,6 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
           } else {
             hasil.z += p.tengah.z + Math.sign(lz || 1) * batasZ - pz
           }
-          if (p.objekJungkir) {
-            p.aktif = false
-            const arahX = p.tengah.x - px
-            const arahZ = p.tengah.z - pz
-            const panjang = Math.hypot(arahX, arahZ) || 1
-            const dx = arahX / panjang
-            const dz = arahZ / panjang
-            const objek = p.objekJungkir
-            animasiJungkir.push({
-              objek,
-              posisiAwal: objek.position.clone(),
-              posisiAkhir: objek.position.clone().add(new THREE.Vector3(dx * 0.5, -0.12, dz * 0.5)),
-              rotasiAwal: objek.rotation.clone(),
-              rotasiAkhir: new THREE.Euler(
-                objek.rotation.x + dz * 1.25,
-                objek.rotation.y,
-                objek.rotation.z - dx * 1.25,
-                objek.rotation.order,
-              ),
-              waktu: 0,
-              durasi: 0.32,
-            })
-          }
           menabrak = true
         }
       }
@@ -186,23 +145,14 @@ export function buatTabrakan(akar: THREE.Object3D): Tabrakan {
   }
 
   return {
-    perbarui(delta: number): void {
-      for (let i = animasiJungkir.length - 1; i >= 0; i--) {
-        const animasi = animasiJungkir[i]
-        animasi.waktu = Math.min(animasi.waktu + delta, animasi.durasi)
-        const t = animasi.waktu / animasi.durasi
-        const halus = t * t * (3 - 2 * t)
-        animasi.objek.position.lerpVectors(animasi.posisiAwal, animasi.posisiAkhir, halus)
-        animasi.objek.rotation.set(
-          THREE.MathUtils.lerp(animasi.rotasiAwal.x, animasi.rotasiAkhir.x, halus),
-          THREE.MathUtils.lerp(animasi.rotasiAwal.y, animasi.rotasiAkhir.y, halus),
-          THREE.MathUtils.lerp(animasi.rotasiAwal.z, animasi.rotasiAkhir.z, halus),
-          animasi.rotasiAwal.order,
-        )
-        if (t >= 1) animasiJungkir.splice(i, 1)
-      }
+    reset() {
+      for (const cone of kerucut) cone.reset()
     },
-    selesaikan(x, z, radius, arahX, arahZ, sumbu): HasilTabrakan {
+    perbarui(delta) {
+      for (const cone of kerucut) cone.perbarui(delta)
+    },
+    selesaikan(x, z, radius, arahX, arahZ, sumbu, vx = 0, vz = 0): HasilTabrakan {
+      for (const cone of kerucut) cone.sentuh(x, z, radius, arahX, arahZ, sumbu, vx, vz)
       let px = x
       let pz = z
       let menabrak = false

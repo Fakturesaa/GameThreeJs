@@ -263,6 +263,7 @@ export async function setupMobil(
   }
 
   function aturUlang(): void {
+    opsi.tabrakan?.reset?.()
     opsi.saatReset?.()
     const titik = posisiDiJalur(lintasan)
     posX = titik.posisi.x
@@ -494,7 +495,10 @@ export async function setupMobil(
       xBaru += arahJalanX * kecepatanManual * delta / langkah
       zBaru += arahJalanZ * kecepatanManual * delta / langkah
       if (!opsi.tabrakan) continue
-      const hasil = opsi.tabrakan.selesaikan(xBaru, zBaru, radiusTabrakan, arahMaju.x, arahMaju.z, sumbuTabrakan)
+      const hasil = opsi.tabrakan.selesaikan(
+        xBaru, zBaru, radiusTabrakan, arahMaju.x, arahMaju.z, sumbuTabrakan,
+        arahJalanX * kecepatanManual, arahJalanZ * kecepatanManual,
+      )
       xBaru = hasil.x
       zBaru = hasil.z
       if (!hasil.menabrak) continue
