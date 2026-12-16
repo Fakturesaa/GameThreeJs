@@ -22,6 +22,28 @@
       <small>km/jam</small>
     </div>
 
+    <section id="pengaturan-grafik" aria-label="Pengaturan grafik">
+      <button id="tombol-grafik" type="button" aria-expanded="false" aria-controls="panel-grafik">⚙ Grafik</button>
+      <div id="panel-grafik" hidden>
+        <h2>Pengaturan grafik</h2>
+        <label for="kualitas-grafik">Kualitas</label>
+        <select id="kualitas-grafik">
+          <option value="rendah">Rendah</option>
+          <option value="sedang" selected>Sedang</option>
+          <option value="tinggi">Tinggi</option>
+          <option value="kustom">Kustom</option>
+        </select>
+        <label for="resolusi-grafik">Resolusi render</label>
+        <select id="resolusi-grafik">
+          <option value="0.75">Hemat</option>
+          <option value="1">Normal</option>
+          <option value="2">Tinggi</option>
+        </select>
+        <label class="opsi-centang"><input id="bayangan-grafik" type="checkbox" /> Bayangan</label>
+        <label class="opsi-centang"><input id="fps-grafik" type="checkbox" /> Tampilkan FPS</label>
+      </div>
+    </section>
+
     <div id="kontrol-sentuh">
       <div class="grup grup-kiri">
         <button type="button" data-kunci="a" aria-label="Belok kiri">◀</button>
