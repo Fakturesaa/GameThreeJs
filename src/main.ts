@@ -25,8 +25,16 @@ const renderer = new THREE.WebGLRenderer({
 })
 
 function terapkanPixelRatio(): void {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  const faktor = Number(resolusiGrafik?.value ?? 1)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio * faktor, 2))
 }
+
+const tombolGrafik = document.querySelector<HTMLButtonElement>('#tombol-grafik')
+const panelGrafik = document.querySelector<HTMLDivElement>('#panel-grafik')
+const kualitasGrafik = document.querySelector<HTMLSelectElement>('#kualitas-grafik')
+const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-grafik')
+const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
+const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
 
 terapkanPixelRatio()
 renderer.setSize(window.innerWidth, window.innerHeight)
@@ -36,6 +44,52 @@ renderer.toneMappingExposure = 1.05
 
 // FPS monitor untuk mengukur hasil optimasi
 const fpsMonitor = new FPSMonitor({ posisikan: 'kanan-atas' })
+
+type PengaturanGrafik = { resolusi: string; bayangan: boolean; fps: boolean }
+const kunciPengaturan = 'lintasan-pengaturan-grafik'
+try {
+  const tersimpan = JSON.parse(localStorage.getItem(kunciPengaturan) ?? 'null') as Partial<PengaturanGrafik> | null
+  if (tersimpan?.resolusi && resolusiGrafik) resolusiGrafik.value = tersimpan.resolusi
+  if (bayanganGrafik) bayanganGrafik.checked = tersimpan?.bayangan ?? true
+  if (fpsGrafik) fpsGrafik.checked = tersimpan?.fps ?? false
+} catch { /* Gunakan pengaturan bawaan jika penyimpanan tidak tersedia. */ }
+if (kualitasGrafik && (resolusiGrafik?.value !== '1' || bayanganGrafik?.checked === false)) {
+  kualitasGrafik.value = 'kustom'
+}
+
+function simpanPengaturanGrafik(): void {
+  const pengaturan: PengaturanGrafik = {
+    resolusi: resolusiGrafik?.value ?? '1',
+    bayangan: bayanganGrafik?.checked ?? true,
+    fps: fpsGrafik?.checked ?? false,
+  }
+  try { localStorage.setItem(kunciPengaturan, JSON.stringify(pengaturan)) } catch { /* Penyimpanan opsional. */ }
+}
+
+function terapkanPengaturanGrafik(): void {
+  terapkanPixelRatio()
+  renderer.shadowMap.enabled = bayanganGrafik?.checked ?? true
+  fpsMonitor.setAktif(fpsGrafik?.checked ?? false)
+  simpanPengaturanGrafik()
+}
+
+tombolGrafik?.addEventListener('click', () => {
+  if (!panelGrafik) return
+  const buka = panelGrafik.hidden
+  panelGrafik.hidden = !buka
+  tombolGrafik?.setAttribute('aria-expanded', String(buka))
+})
+kualitasGrafik?.addEventListener('change', () => {
+  if (!resolusiGrafik || !bayanganGrafik) return
+  if (kualitasGrafik.value === 'rendah') { resolusiGrafik.value = '0.75'; bayanganGrafik.checked = false }
+  if (kualitasGrafik.value === 'sedang') { resolusiGrafik.value = '1'; bayanganGrafik.checked = true }
+  if (kualitasGrafik.value === 'tinggi') { resolusiGrafik.value = '2'; bayanganGrafik.checked = true }
+  terapkanPengaturanGrafik()
+})
+resolusiGrafik?.addEventListener('change', () => { if (kualitasGrafik) kualitasGrafik.value = 'kustom'; terapkanPengaturanGrafik() })
+bayanganGrafik?.addEventListener('change', () => { if (kualitasGrafik) kualitasGrafik.value = 'kustom'; terapkanPengaturanGrafik() })
+fpsGrafik?.addEventListener('change', terapkanPengaturanGrafik)
+terapkanPengaturanGrafik()
 
 const scene = new THREE.Scene()
 
@@ -59,6 +113,7 @@ const renderTampilan = new PengaturanRenderBergantungTampilan(kamera)
 
 async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
+  renderer.shadowMap.enabled = bayanganGrafik?.checked ?? true
 
   const lintasan = buatLintasan(dunia.model)
   bersihkanRumputDiJalan(dunia.model, lintasan)

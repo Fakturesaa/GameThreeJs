@@ -120,6 +120,68 @@ body {
   font-size: 12px;
 }
 
+#pengaturan-grafik {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 20;
+  color: var(--teks);
+}
+
+#tombol-grafik,
+#panel-grafik {
+  border: 1px solid var(--garis);
+  border-radius: 12px;
+  background: rgba(24, 20, 18, 0.88);
+  color: var(--teks);
+  backdrop-filter: blur(8px);
+}
+
+#tombol-grafik {
+  padding: 9px 13px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#panel-grafik {
+  width: 230px;
+  margin-top: 8px;
+  padding: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+
+#panel-grafik h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+#panel-grafik > label:not(.opsi-centang) {
+  display: block;
+  margin: 10px 0 4px;
+  color: var(--teks-redup);
+  font-size: 12px;
+}
+
+#panel-grafik select {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--garis);
+  border-radius: 7px;
+  background: #201c19;
+  color: var(--teks);
+  font: inherit;
+}
+
+#panel-grafik .opsi-centang {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+#panel-grafik input { accent-color: #ffb454; }
+
 #kontrol-sentuh {
   display: none;
 }
