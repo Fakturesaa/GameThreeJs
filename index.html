@@ -1,116 +1,589 @@
-<!doctype html>
-<html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090b10" />
-    <meta name="description" content="Arena Drift - drift sinematik dengan mobil FR klasik di sirkuit virtual" />
-    <title>Arena Drift — 180SX Cinematic Run</title>
-  </head>
-  <body>
-    <canvas id="game"></canvas>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Three.js Drift Arena</title>
+  <link rel="stylesheet" href="/src/style.css">
+  <style>
+    /* Tutorial Overlay Styles */
+    #tutorial-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(5, 7, 11, 0.92);
+      z-index: 100;
+      display: none;
+      font-family: var(--font-hud);
+      color: var(--teks);
+      overflow-y: auto;
+      padding: 40px 20px;
+    }
 
-    <div id="vignette" aria-hidden="true"></div>
+    .tutorial-container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: rgba(12, 14, 19, 0.85);
+      border-radius: 16px;
+      padding: 30px;
+      border: 1px solid var(--garis);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
 
-    <div id="lapisan-hud">
-      <div id="hud-atas">
-        <div id="merek">
-          <span class="lencana">FR</span>
-          <span class="merek-teks">
-            <b>180SX</b>
-            <small>FR · Drift Spec</small>
-          </span>
-        </div>
+    .tutorial-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--garis);
+    }
 
-        <div id="mode-pill">
-          <i aria-hidden="true"></i>
-          <span id="mode-teks">Cinematic Drift</span>
+    .tutorial-header h1 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--aksen);
+      font-weight: 700;
+    }
+
+    .close-tutorial {
+      background: none;
+      border: 1px solid var(--garis);
+      color: var(--teks);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+
+    .close-tutorial:hover {
+      background: var(--aksen);
+      color: #150e02;
+      border-color: var(--aksen);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+
+    .control-group {
+      background: rgba(9, 11, 16, 0.6);
+      border-radius: 10px;
+      padding: 20px;
+      border: 1px solid var(--garis);
+    }
+
+    .control-group h3 {
+      margin-top: 0;
+      margin-bottom: 15px;
+      color: var(--aksen);
+      font-size: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .control-item:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .key-button {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--teks);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-weight: 600;
+      min-width: 50px;
+      text-align: center;
+      border: 1px solid var(--garis);
+    }
+
+    .key-button.space {
+      min-width: 100px;
+    }
+
+    .key-button.function {
+      background: rgba(255, 180, 46, 0.15);
+      border-color: rgba(255, 180, 46, 0.3);
+    }
+
+    .control-description {
+      color: var(--teks-redup);
+      font-size: 14px;
+    }
+
+    .tips-section {
+      background: rgba(255, 180, 46, 0.08);
+      border: 1px solid rgba(255, 180, 46, 0.2);
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+
+    .tips-section h3 {
+      color: var(--aksen);
+      margin-top: 0;
+      font-size: 16px;
+    }
+
+    .tips-section ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .tips-section li {
+      margin-bottom: 8px;
+      color: var(--teks-redup);
+    }
+
+    /* Speedometer Styles */
+    .speedometer-container {
+      position: fixed;
+      bottom: 40px;
+      right: 40px;
+      width: 160px;
+      height: 160px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .speedometer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .speedometer-bg {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(12, 14, 19, 0.9), rgba(9, 11, 16, 0.85));
+      border: 3px solid rgba(255, 180, 46, 0.3);
+      box-shadow: 
+        0 8px 32px rgba(0, 0, 0, 0.6),
+        inset 0 2px 8px rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .speedometer-face {
+      position: absolute;
+      width: 80%;
+      height: 80%;
+      top: 10%;
+      left: 10%;
+      border-radius: 50%;
+      background: rgba(5, 7, 11, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .speedometer-needle {
+      position: absolute;
+      width: 45%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--aksen), #ff7a1f);
+      top: 50%;
+      left: 50%;
+      transform-origin: left center;
+      transform: rotate(-120deg);
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 2;
+      border-radius: 2px;
+      box-shadow: 0 0 6px rgba(255, 180, 46, 0.6);
+    }
+
+    .speedometer-needle::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: #333;
+      border: 2px solid var(--aksen);
+      border-radius: 50%;
+      top: -4px;
+      left: -5px;
+      box-shadow: 0 0 12px var(--aksen);
+    }
+
+    .speedometer-center {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      background: #1a1208;
+      border: 2px solid var(--aksen);
+      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      box-shadow: 
+        0 0 10px rgba(0, 0, 0, 0.8),
+        inset 0 1px 2px rgba(255, 255, 255, 0.2);
+    }
+
+    .speedometer-reading {
+      position: absolute;
+      bottom: -35px;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      font-family: var(--font-angka);
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--teks);
+      text-shadow: 
+        0 2px 10px rgba(0, 0, 0, 0.6),
+        0 0 8px rgba(255, 180, 46, 0.3);
+    }
+
+    .speedometer-reading small {
+      font-size: 16px;
+      color: var(--aksen);
+      font-weight: 700;
+      margin-left: 6px;
+      opacity: 0.9;
+    }
+
+    .speedometer-markings {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+
+    .marking {
+      position: absolute;
+      width: 1px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.2);
+      left: 50%;
+      top: 10%;
+      transform-origin: bottom center;
+    }
+
+    .marking.major {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    .marking-label {
+      position: absolute;
+      color: var(--teks-redup);
+      font-size: 11px;
+      font-weight: 600;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      white-space: nowrap;
+      opacity: 0.8;
+    }
+
+    .speedometer-arc {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: rgba(255, 180, 46, 0.15);
+      border-right-color: rgba(255, 180, 46, 0.1);
+      border-bottom-color: transparent;
+      border-left-color: transparent;
+      transform: rotate(30deg);
+    }
+
+    @media (max-width: 780px) {
+      .speedometer-container {
+        bottom: 20px;
+        right: 20px;
+        width: 140px;
+        height: 140px;
+      }
+      
+      .speedometer-reading {
+        font-size: 24px;
+        bottom: -30px;
+      }
+      
+      .speedometer-reading small {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="pemuatan">
+    <h1 class="judul-pemuatan">DRIFT <b>ARENA</b></h1>
+    <p id="status">Memuat arena…</p>
+    <div class="garis-pemuatan"></div>
+  </div>
+
+  <div id="transisi"></div>
+
+  <div id="vignette"></div>
+
+  <div id="lapisan-hud">
+    <div id="hud-atas">
+      <div id="merek">
+        <div class="lencana">DA</div>
+        <div class="merek-teks">
+          <b>Drift Arena</b>
+          <small>TURBO EDITION</small>
         </div>
       </div>
-
-      <div id="skor-panel">
-        <div class="label-skor">Drift Score</div>
-        <div id="skor-angka">0</div>
-        <div class="baris-skor">
-          <span id="kombinasi">x1.0</span>
-          <span id="status-drift">Menyiapkan</span>
-        </div>
-      </div>
-
-      <div id="telemetri">
-        <section id="sudut-panel" aria-label="Sudut drift">
-          <div class="angka-drift"><span id="sudut-angka">0</span><span class="derajat">°</span></div>
-          <div class="label-drift">Drift Angle</div>
-          <div class="meter-sudut" aria-hidden="true">
-            <i id="bar-sudut"></i>
-            <b class="tanda" style="left: 50%"></b>
-            <b class="tanda" style="left: 75%"></b>
-          </div>
-          <div id="status-sudut">Siap</div>
-        </section>
-
-        <section id="kecepatan-panel" aria-label="Kecepatan">
-          <div class="baris-kecepatan">
-            <span id="kecepatan">0</span>
-            <span class="unit-kecepatan">KM/H</span>
-          </div>
-          <div class="kaki-kecepatan">
-            <span class="label-kecepatan">Speed</span>
-            <span id="gigi">1</span>
-          </div>
-          <div class="meter-kecepatan" aria-hidden="true"><i id="bar-kecepatan"></i></div>
-        </section>
-      </div>
-
-      <div id="petunjuk">
-        <b>WASD</b> mengemudi · <b>SPASI</b> rem tangan · <b>C</b> sinematik · <b>R</b> ulang
+      <div id="mode-pill">
+        <i></i><span id="mode-teks">Cinematic Drift</span>
       </div>
     </div>
 
-    <!-- Panel pengaturan tetap memakai id yang sama agar logika main.ts utuh. -->
-    <section id="pengaturan-grafik" aria-label="Pengaturan grafik">
-      <button id="tombol-grafik" type="button" aria-expanded="false" aria-controls="panel-grafik">⚙ Grafik</button>
-      <div id="panel-grafik" hidden>
-        <h2>Pengaturan grafik</h2>
-        <label for="kualitas-grafik">Kualitas</label>
-        <select id="kualitas-grafik">
-          <option value="rendah">Rendah</option>
-          <option value="sedang" selected>Sedang</option>
-          <option value="tinggi">Tinggi</option>
-          <option value="kustom">Kustom</option>
-        </select>
-        <label for="resolusi-grafik">Resolusi render</label>
-        <select id="resolusi-grafik">
-          <option value="0.75">Hemat</option>
-          <option value="1">Normal</option>
-          <option value="2">Tinggi</option>
-        </select>
-        <label class="opsi-centang"><input id="bayangan-grafik" type="checkbox" /> Bayangan</label>
-        <label class="opsi-centang"><input id="fps-grafik" type="checkbox" /> Tampilkan FPS</label>
-      </div>
-    </section>
-
-    <div id="kontrol-sentuh">
-      <div class="grup grup-kiri">
-        <button type="button" data-kunci="a" aria-label="Belok kiri">◀</button>
-        <button type="button" data-kunci="d" aria-label="Belok kanan">▶</button>
-      </div>
-      <div class="grup grup-kanan">
-        <button type="button" data-kunci=" " aria-label="Rem tangan">REM</button>
-        <button type="button" data-kunci="s" aria-label="Mundur">▼</button>
-        <button type="button" data-kunci="w" class="utama" aria-label="Maju">▲</button>
+    <div id="skor-panel">
+      <div class="label-skor">SCORE</div>
+      <div id="skor-angka">0</div>
+      <div class="baris-skor">
+        <span id="kombinasi">x1.0</span>
+        <span id="status-drift">Cinematic</span>
       </div>
     </div>
 
-    <div id="transisi" aria-hidden="true"></div>
-
-    <div id="pemuatan">
-      <div class="judul-pemuatan">ARENA <b>DRIFT</b></div>
-      <p id="status" aria-live="polite">Memuat arena…</p>
-      <div class="garis-pemuatan" aria-hidden="true"></div>
+    <!-- SPEEDOMETER BULAT -->
+    <div id="speedometer-container" class="speedometer-container">
+      <div class="speedometer">
+        <div class="speedometer-bg"></div>
+        <div class="speedometer-face">
+          <div id="speedometer-needle" class="speedometer-needle"></div>
+          <div class="speedometer-center"></div>
+          <div class="speedometer-markings" id="speedometer-markings"></div>
+        </div>
+        <div id="speedometer-reading" class="speedometer-reading">0<small>km/h</small></div>
+      </div>
     </div>
 
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+    <div id="telemetri">
+      <div id="sudut-panel">
+        <div class="angka-drift">
+          <span id="sudut-angka">0</span>
+          <span class="derajat">°</span>
+        </div>
+        <div class="label-drift">DRIFT ANGLE</div>
+        <div class="meter-sudut">
+          <i id="bar-sudut"></i>
+        </div>
+        <div id="status-sudut">Grip</div>
+      </div>
+
+      <!-- Tersembunyi karena diganti speedometer bulat -->
+      <div id="kecepatan-panel" style="display: none;">
+        <div class="baris-kecepatan">
+          <span id="kecepatan">0</span>
+          <span class="unit-kecepatan">KM/H</span>
+        </div>
+        <div class="kaki-kecepatan">
+          <div class="label-kecepatan">SPEED</div>
+          <div id="gigi">1</div>
+        </div>
+        <div class="meter-kecepatan">
+          <i id="bar-kecepatan"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hilangkan petunjuk, digantikan oleh F1 tutorial -->
+    <!-- <div id="petunjuk">
+      <b>W/A/S/D</b> = Drive • <b>Space</b> = Handbrake • <b>C</b> = Cinematic • <b>R</b> = Reset • <b>F1</b> = Help
+    </div> -->
+  </div>
+
+  <!-- TUTORIAL OVERLAY -->
+  <div id="tutorial-overlay">
+    <div class="tutorial-container">
+      <div class="tutorial-header">
+        <h1>CONTROLS & HELP</h1>
+        <button class="close-tutorial" onclick="document.getElementById('tutorial-overlay').style.display='none'">✕</button>
+      </div>
+      
+      <div class="controls-grid">
+        <div class="control-group">
+          <h3>DRIVING CONTROLS</h3>
+          <div class="control-item">
+            <span class="key-button">W / ↑</span>
+            <span class="control-description">Accelerate</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">S / ↓</span>
+            <span class="control-description">Brake / Reverse</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">A / ←</span>
+            <span class="control-description">Steer Left</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">D / →</span>
+            <span class="control-description">Steer Right</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button space">SPACE</span>
+            <span class="control-description">Handbrake (Drift)</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h3>GAME CONTROLS</h3>
+          <div class="control-item">
+            <span class="key-button">C</span>
+            <span class="control-description">Cinematic / Manual Toggle</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">R</span>
+            <span class="control-description">Reset Vehicle</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">ESC</span>
+            <span class="control-description">Pause / Menu</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button function">F1</span>
+            <span class="control-description">Show / Hide This Help</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h3>PHYSICS MODES</h3>
+          <div class="control-item">
+            <span class="key-button">1</span>
+            <span class="control-description">Normal Mode (Balanced)</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">2</span>
+            <span class="control-description">Sport Mode (Tighter)</span>
+          </div>
+          <div class="control-item">
+            <span class="key-button">3</span>
+            <span class="control-description">Drift Mode (Loose)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tips-section">
+        <h3>DRIFT TIPS</h3>
+        <ul>
+          <li>Use <b>handbrake (SPACE)</b> to initiate drifts in corners</li>
+          <li>Maintain throttle while drifting to keep the drift going</li>
+          <li>Counter-steer (opposite direction) to control drift angle</li>
+          <li>Higher drift angles give more points, but are harder to control</li>
+          <li>Drift combos multiply your score - keep drifting!</li>
+        </ul>
+      </div>
+
+      <div style="text-align: center; margin-top: 30px; color: var(--teks-redup); font-size: 12px;">
+        Press <b>F1</b> again to close this help window
+      </div>
+    </div>
+  </div>
+
+  <div id="pengaturan-grafik">
+    <button id="tombol-grafik" aria-expanded="false">⚙ Graphics</button>
+    <div id="panel-grafik" hidden>
+      <h2>Graphics Settings</h2>
+      <label for="kualitas-grafik">Preset</label>
+      <select id="kualitas-grafik">
+        <option value="rendah">Low Performance</option>
+        <option value="sedang" selected>Balanced</option>
+        <option value="tinggi">High Quality</option>
+        <option value="kustom">Custom</option>
+      </select>
+      <label for="resolusi-grafik">Resolution Scale</label>
+      <select id="resolusi-grafik">
+        <option value="0.75">75% (Performance)</option>
+        <option value="1" selected>100% (Balanced)</option>
+        <option value="2">200% (Quality)</option>
+      </select>
+      <label class="opsi-centang">
+        <input type="checkbox" id="bayangan-grafik" checked />
+        Enable Shadows
+      </label>
+      <label class="opsi-centang">
+        <input type="checkbox" id="fps-grafik" />
+        Show FPS Counter
+      </label>
+    </div>
+  </div>
+
+  <div id="kontrol-sentuh">
+    <div class="grup grup-kiri">
+      <button data-kunci="a">←</button>
+      <button data-kunci="w">↑</button>
+      <button data-kunci="d">→</button>
+    </div>
+    <div class="grup grup-kanan">
+      <button data-kunci="s" class="utama">↓</button>
+      <button data-kunci=" ">BRK</button>
+      <button data-kunci="r">RST</button>
+    </div>
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <script type="module" src="/src/main.ts"></script>
+  <script>
+    // Speedometer initialization - clean modern version
+    document.addEventListener('DOMContentLoaded', function() {
+      const markingsContainer = document.getElementById('speedometer-markings');
+      if (!markingsContainer) return;
+      
+      // Add decorative arc
+      const arc = document.createElement('div');
+      arc.className = 'speedometer-arc';
+      markingsContainer.parentElement.appendChild(arc);
+      
+      // Create markings (0-240 km/h)
+      const totalMarkings = 12; // Major markings every 20 km/h
+      const minorMarksPerMajor = 4; // 4 minor marks between each major
+      
+      for (let i = 0; i <= totalMarkings * minorMarksPerMajor; i++) {
+        const angle = -120 + (i * 240 / (totalMarkings * minorMarksPerMajor));
+        const isMajor = i % minorMarksPerMajor === 0;
+        
+        const marking = document.createElement('div');
+        marking.className = isMajor ? 'marking major' : 'marking';
+        marking.style.transform = `rotate(${angle}deg)`;
+        markingsContainer.appendChild(marking);
+        
+        // Add labels for major markings only
+        if (isMajor) {
+          const speedValue = (i / minorMarksPerMajor) * 20;
+          if (speedValue <= 240) {
+            const label = document.createElement('div');
+            label.className = 'marking-label';
+            label.textContent = speedValue.toString();
+            label.style.transform = `rotate(${-angle}deg) translateX(-50%)`;
+            label.style.top = '25%';
+            markingsContainer.appendChild(label);
+          }
+        }
+      }
+    });
+  </script>
+</body>
 </html>
