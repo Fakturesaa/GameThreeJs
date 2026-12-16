@@ -24,7 +24,8 @@ export interface KontrolMobil {
   kecepatan: number
   posisi: THREE.Vector3
   drift: DataDrift
-  mulaiGameplay: () => void
+  pilihLintasan: (jalur: Lintasan, tabrakan: Tabrakan, bolehDemo: boolean) => void
+  mulaiGameplay: (showcase: boolean) => void
   mulaiSinematik: () => void
   akhiriSinematik: () => void
   aturUlang: () => void
@@ -161,6 +162,11 @@ export async function setupMobil(
   // Pisahkan roda menjadi empat unit agar bisa counter-steer dan berputar.
   sasis.updateMatrixWorld(true)
   const rig: RigRoda | null = siapkanRoda(modelMobil, sasis)
+  const tapak = rig ? Object.values(rig.posisiKontak) : [
+    new THREE.Vector3(-.86, 0, -1.56), new THREE.Vector3(.86, 0, -1.56),
+    new THREE.Vector3(-.86, 0, 1.57), new THREE.Vector3(.86, 0, 1.57),
+  ]
+  sasis.position.y = -Math.min(...tapak.map(t => t.y))
   if (opsi.renderer) tingkatkanKualitasTekstur(mobil, opsi.renderer)
 
   const asap = new AsapBan(scene)
@@ -170,7 +176,8 @@ export async function setupMobil(
   const tekan = (k: string) => tombol.has(k)
   const tekanSembarang = (...kunci: string[]) => kunci.some((k) => tekan(k))
 
-  let modeSinematik = true
+  let modeSinematik = false
+  let demoTersedia = true
   let gameplayAktif = false
   let lapisan = 0
 
@@ -178,12 +185,13 @@ export async function setupMobil(
   let posX = spawn.posisi.x
   let posZ = spawn.posisi.z
   let rotasiY = Math.atan2(-spawn.arah.x, -spawn.arah.z)
-  let tinggiMobil = spawn.posisi.y + 0.04
+  let tinggiMobil = spawn.posisi.y
   let tinggiJalan = spawn.posisi.y
   let kecepatan = 0
 
   // Fisika manual.
   let kecepatanManual = 0
+  let jedaGesek = 0
   let kecepatanTampil = 0
   let arahGerak = rotasiY
   let inputBelok = 0
@@ -203,7 +211,7 @@ export async function setupMobil(
     kecepatan: 0,
     gigi: 1,
     sedangDrift: false,
-    sinematik: true,
+    sinematik: false,
     kegelapan: 0,
   }
 
@@ -257,10 +265,13 @@ export async function setupMobil(
     posZ = titik.posisi.z
     rotasiY = Math.atan2(-titik.arah.x, -titik.arah.z)
     arahGerak = rotasiY
-    tinggiMobil = titik.posisi.y + 0.04
+    kameraSiap = false
+    sudutDriftAktif = 0
+    tinggiMobil = titik.posisi.y
     tinggiJalan = titik.posisi.y
     kecepatan = 0
     kecepatanManual = 0
+    jedaGesek = 0
     kecepatanTampil = 0
     lajuYaw = 0
     inputBelok = 0
@@ -275,6 +286,7 @@ export async function setupMobil(
   }
 
   function mulaiSinematik(): void {
+    if (!demoTersedia) return
     modeSinematik = true
     waktuDemo = U_MULAI * DURASI_DEMO
     lapisan = 1
@@ -385,10 +397,18 @@ export async function setupMobil(
 
     const permukaan = cariPermukaanJalan(lintasan, posX, posZ, 2.2)
     tinggiJalan = permukaan ? permukaan.tinggi : lintasan.tinggi
-    tinggiMobil = tinggiJalan + 0.04
+    tinggiMobil = tinggiJalan
   }
 
   function posisiManual(delta: number): void {
+    // Hanya permukaan kerikil, bukan kerb, runoff yang dicat, atau jalur pit.
+    let gravel = 0
+    if (lintasan.gravel) {
+      for (const ban of tapak) {
+        const p = posisiKontakDunia(ban, titikKontak)
+        if (cariPermukaanJalan(lintasan.gravel, p.x, p.z, 0)) gravel += .25
+      }
+    }
     const maju = tekanSembarang('w', 'arrowup')
     const mundur = tekanSembarang('s', 'arrowdown')
     const kiri = tekanSembarang('a', 'arrowleft')
@@ -403,7 +423,7 @@ export async function setupMobil(
     if (rem) {
       kecepatanManual = Math.max(0, kecepatanManual - 9.5 * delta)
     } else if (gas) {
-      kecepatanManual = Math.min(kecepatanManual + 10.5 * delta, 46)
+      kecepatanManual = Math.min(kecepatanManual + 10.5 * (1 - .36 * gravel) * delta, 46)
     } else if (mundur) {
       if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * delta)
       else kecepatanManual = Math.max(kecepatanManual - 6.5 * delta, -9)
@@ -414,6 +434,7 @@ export async function setupMobil(
     }
     // Rem tangan juga memperlambat, tetapi tidak menghentikan total.
     if (rem && !gas) kecepatanManual = Math.max(0, kecepatanManual - 3.5 * delta)
+    kecepatanManual *= Math.exp(-.48 * gravel * delta)
 
     const kecepatanAbs = Math.abs(kecepatanManual)
     const mundurAktif = kecepatanManual < -0.35
@@ -437,6 +458,7 @@ export async function setupMobil(
     else if (Math.abs(slipSekarang) > 0.14) {
       grip = gas ? 2.05 : 3.2
     }
+    grip *= 1 - .52 * gravel
     if (mundurAktif) grip = 9
     if (kecepatanAbs < 1.2) grip = 12
     if (!mundurAktif) {
@@ -447,12 +469,6 @@ export async function setupMobil(
       arahGerak = rotasiY
     }
 
-    if (kecepatanAbs <= 0.02) {
-      kecepatan = 0
-    } else {
-      kecepatan = kecepatanManual
-    }
-    kecepatanBodi(kecepatanAbs)
     sudutDriftAktif = mundurAktif ? 0 : selisihSudut(rotasiY, arahGerak)
 
     arahMaju.set(-Math.sin(rotasiY), 0, -Math.cos(rotasiY))
@@ -460,24 +476,33 @@ export async function setupMobil(
     const arahJalanZ = -Math.cos(arahGerak)
     const xLama = posX
     const zLama = posZ
-    let xBaru = posX + arahJalanX * kecepatanManual * delta
-    let zBaru = posZ + arahJalanZ * kecepatanManual * delta
-
-    if (opsi.tabrakan) {
-      const hasil = opsi.tabrakan.selesaikan(
-        xBaru,
-        zBaru,
-        radiusTabrakan,
-        arahMaju.x,
-        arahMaju.z,
-        sumbuTabrakan,
-      )
-      if (hasil.menabrak) {
-        kecepatanManual = 0
-        lajuYaw = 0
-      }
+    let xBaru = posX
+    let zBaru = posZ
+    // Langkah pendek mencegah mobil melewati rel tipis saat FPS rendah.
+    const langkah = Math.max(1, Math.ceil(kecepatanAbs * delta / (radiusTabrakan * .5)))
+    jedaGesek = Math.max(0, jedaGesek - delta)
+    for (let i = 0; i < langkah; i++) {
+      xBaru += arahJalanX * kecepatanManual * delta / langkah
+      zBaru += arahJalanZ * kecepatanManual * delta / langkah
+      if (!opsi.tabrakan) continue
+      const hasil = opsi.tabrakan.selesaikan(xBaru, zBaru, radiusTabrakan, arahMaju.x, arahMaju.z, sumbuTabrakan)
       xBaru = hasil.x
       zBaru = hasil.z
+      if (!hasil.menabrak) continue
+      const n = hasil.normal
+      const benturan = n ? -(arahJalanX * n.x + arahJalanZ * n.y) * Math.sign(kecepatanManual) : 1
+      if (benturan >= Math.SQRT1_2) {
+        kecepatanManual = 0
+        kecepatanTampil = 0
+        lajuYaw = 0
+        arahGerak = rotasiY
+        break
+      }
+      if (benturan < 0) continue
+      // Penalti awal sekali per kontak, lalu gesekan bergantung waktu.
+      if (jedaGesek === 0) kecepatanManual *= .9 * Math.sqrt(1 - benturan*benturan)
+      jedaGesek = .15
+      kecepatanManual *= Math.exp(-1.2 * delta / langkah)
     }
 
     const posisiAman = batasiKeJalan(
@@ -493,13 +518,15 @@ export async function setupMobil(
       posX = posisiAman.x
       posZ = posisiAman.z
       tinggiJalan = posisiAman.tinggi
-      tinggiMobil = posisiAman.tinggi + 0.04
+      tinggiMobil = posisiAman.tinggi
     } else {
       posX = xLama
       posZ = zLama
       kecepatanManual = 0
       lajuYaw = 0
     }
+    kecepatan = Math.abs(kecepatanManual) <= .02 ? 0 : kecepatanManual
+    kecepatanBodi(Math.abs(kecepatan))
   }
 
   function perbaruiKamera(delta: number, kamera: THREE.PerspectiveCamera): void {
@@ -583,7 +610,18 @@ export async function setupMobil(
     },
     posisi: posisiPengungkapan,
     drift: dataDrift,
-    mulaiGameplay(): void {
+    pilihLintasan(jalur, tabrakan, bolehDemo): void {
+      if (gameplayAktif) return
+      lintasan = jalur
+      opsi.tabrakan = tabrakan
+      demoTersedia = bolehDemo
+      aturUlang()
+    },
+    mulaiGameplay(showcase): void {
+      if (showcase && demoTersedia) {
+        modeSinematik = true
+        kameraSiap = false
+      }
       gameplayAktif = true
     },
     mulaiSinematik,
@@ -636,7 +674,7 @@ export async function setupMobil(
       modelMobil.rotation.z = gulirBodi
       modelMobil.rotation.x = anggukBodi
       modelMobil.position.y = yBodi
-      sasis.rotation.z = gulirBodi * 0.08
+      // Hanya bodi yang miring. Pivot roda tetap sejajar permukaan.
 
       // Counter-steer visual: saat drift, roda depan berlawanan arah drift.
       const slipAbs = Math.abs(slip)

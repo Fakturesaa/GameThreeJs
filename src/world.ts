@@ -2,13 +2,16 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-/** Aset utama desa dan jalan yang dipakai game. */
-export const BERKAS_LINTASAN = '/assets/ArenaDrift.glb'
+const BERKAS_LINTASAN = {
+  arena: '/assets/ArenaDrift.glb',
+  teluk: '/assets/mandalika_circuit.glb',
+}
+export type Peta = keyof typeof BERKAS_LINTASAN
 
 const WARNA_KABUT = new THREE.Color(0xd4e4f4)
 const WARNA_LANGIT_ATAS = new THREE.Color(0x2470cc)
 const ARAH_MATAHARI = new THREE.Vector3(0.55, 0.85, 0.35).normalize()
-const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput/i
+const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput|^Main_Terrain$|^Gravel_Traps$|^Curbs_|^Runoff_Areas$|^Pit_(Lane|Lines)$|^Grid$|^Finish$|^Ocean$/i
 
 export interface Dunia {
   model: THREE.Group
@@ -95,26 +98,36 @@ export async function setupWorld(
   const matahari = new THREE.DirectionalLight(0xffe8c8, 2.75)
   matahari.castShadow = true
   matahari.shadow.mapSize.set(2048, 2048)
-  matahari.shadow.bias = -0.00015
-  matahari.shadow.normalBias = 0.05
+  matahari.shadow.bias = -0.00005
+  matahari.shadow.normalBias = 0.015
   const kameraBayangan = matahari.shadow.camera
   kameraBayangan.left = -55
   kameraBayangan.right = 55
   kameraBayangan.top = 55
   kameraBayangan.bottom = -55
   kameraBayangan.near = 10
-  kameraBayangan.far = 180
+  // Mobil berada 180 m dari lampu. Sisakan ruang di belakangnya untuk penerima bayangan.
+  kameraBayangan.far = 270
   matahari.shadow.camera.updateProjectionMatrix()
   scene.add(matahari)
   scene.add(matahari.target)
 
+  // Gerakkan proyeksi dalam kelipatan satu texel agar bayangan tidak bergetar.
+  const kanan = new THREE.Vector3().crossVectors(kameraBayangan.up, ARAH_MATAHARI).normalize()
+  const atas = new THREE.Vector3().crossVectors(ARAH_MATAHARI, kanan)
+  const texel = (kameraBayangan.right - kameraBayangan.left) / matahari.shadow.mapSize.x
   const perbaruiMatahari = (target: THREE.Vector3): void => {
-    matahari.position.copy(target).addScaledVector(ARAH_MATAHARI, 180)
     matahari.target.position.copy(target)
+    for (const sumbu of [kanan, atas]) {
+      const jarak = target.dot(sumbu)
+      matahari.target.position.addScaledVector(sumbu, Math.round(jarak / texel) * texel - jarak)
+    }
+    matahari.position.copy(matahari.target.position).addScaledVector(ARAH_MATAHARI, 180)
     matahari.target.updateMatrixWorld()
   }
 
-  const model = await muatLintasan(scene, manajer)
+  const model = await muatLintasan('arena', manajer)
+  scene.add(model)
 
   // Letakkan plane tanah di bawah titik TERENDAH model (dunia), bukan di
   // model.position.y (yang berisi offset pergeseran dan bisa melayang di
@@ -131,30 +144,27 @@ export async function setupWorld(
   return { model, perbaruiMatahari }
 }
 
-async function muatLintasan(
-  scene: THREE.Scene,
+export async function muatLintasan(
+  peta: Peta,
   manajer?: THREE.LoadingManager,
 ): Promise<THREE.Group> {
   const loader = new GLTFLoader(manajer)
-  const daftar = [BERKAS_LINTASAN]
-  for (const url of daftar) {
-    try {
-      const gltf = await loader.loadAsync(url)
-      const model = rapikanModel(gltf.scene)
-      scene.add(model)
-      return model
-    } catch {
-      continue
-    }
-  }
-  throw new Error(`Aset lintasan tidak ditemukan (dicoba: ${daftar.join(', ')})`)
+  const gltf = await loader.loadAsync(BERKAS_LINTASAN[peta])
+  return rapikanModel(gltf.scene)
 }
 
 function rapikanModel(model: THREE.Group): THREE.Group {
+  const aspal = model.getObjectByName('Main_Asphalt')
+  const gravel = model.getObjectByName('Gravel_Traps')
+  if (aspal && gravel) {
+    // Samakan bidang kerikil dengan lintasan datar agar tidak ada celah di bawah ban.
+    gravel.position.y += new THREE.Box3().setFromObject(aspal).max.y -
+      new THREE.Box3().setFromObject(gravel).max.y
+  }
   model.traverse((anak) => {
     const mesh = anak as THREE.Mesh
     if (mesh.isMesh) {
-      mesh.castShadow = true
+      mesh.castShadow = !MATERIAL_DATAR.test(mesh.name) && !MATERIAL_DATAR.test(mesh.parent?.name ?? '')
       mesh.receiveShadow = true
       mesh.frustumCulled = true
     }
@@ -177,7 +187,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
     const mesh = objek as THREE.Mesh
     // Lewati mesh yang sudah disembunyikan (mis. pembatas tepi jalan) agar
     // tidak ikut tergabung dan muncul kembali.
-    if (!mesh.isMesh || !mesh.visible) return
+    if (!mesh.isMesh || !mesh.visible || !mesh.castShadow) return
     // Kerucut arena perlu tetap menjadi objek terpisah agar dapat dianimasikan
     // saat tertabrak, jangan satukan ke mesh statis.
     for (let induk: THREE.Object3D | null = mesh; induk; induk = induk.parent) {

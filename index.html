@@ -348,15 +348,29 @@
     <div class="menu-glow"></div>
     <header class="menu-top"><span class="menu-brand"><i>DA</i> DRIFT ARENA</span><span class="menu-season">STREET SERIES <b>01</b></span></header>
     <section class="menu-copy">
-      <p class="menu-eyebrow"><span></span> LOBI PEMBALAP · NIGHT RUN</p>
+      <p class="menu-eyebrow"><span></span> LOBI PEMBALAP</p>
       <h1>OWN THE<br><em>SLIDE.</em></h1>
-      <p class="menu-subtitle">Pilih sesi, panaskan mesin, lalu masuk langsung ke lintasan.</p>
-      <div class="menu-modes" role="group" aria-label="Pilih mode permainan">
-        <button class="mode-card aktif" data-mode="showcase" aria-pressed="true"><span class="mode-icon">◉</span><span><b>DRIFT SHOWCASE</b><small>Replay sinematik lintasan</small></span><i>01</i></button>
-        <button class="mode-card" data-mode="manual" aria-pressed="false"><span class="mode-icon">⌁</span><span><b>FREE DRIVE</b><small>Kendalikan mobil sendiri</small></span><i>02</i></button>
+      <h2 class="judul-peta">Pilih lintasan</h2>
+      <div class="menu-modes" role="group" aria-label="Pilih lintasan">
+        <button class="mode-card aktif" data-peta="arena" aria-pressed="true">
+          <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M8 29C0 21 7 7 16 7c11 0 17 22 28 22a11 11 0 0 0 0-22C33 7 26 29 16 29Z"/></svg>
+          <span><b>Arena Drift</b><small>Latihan drift</small></span><i>01</i>
+        </button>
+        <button class="mode-card" data-peta="teluk" aria-pressed="false">
+          <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M12 32h37c9 0 8-8 3-8s-6-4-1-6C64 11 44-3 42 7c-1 4 8 2 6 7s-7 2-11 6-10 4-10 0 8-7 5-13-11-6-13 1-6 7-8 3-4-9-7-5 1 11 7 11 10 2 8 6-10-1-11 5q0 4 4 4Z"/></svg>
+          <span><b>Sirkuit Teluk Selatan</b><small>4 km · Aspal rata</small></span><i>02</i>
+        </button>
       </div>
+      <div class="pilihan-sesi">
+        <label for="sesi">Sesi</label>
+        <select id="sesi">
+          <option value="manual">Free Drive</option>
+          <option value="showcase">Drift Showcase · Arena Drift</option>
+        </select>
+      </div>
+      <div id="status-peta" role="status"></div>
       <div class="menu-actions">
-        <button id="mulai-arena" class="menu-start"><span>MULAI BALAP</span><b>→</b></button>
+        <button id="mulai-arena" class="menu-start" disabled><span>MULAI BALAP</span><b>→</b></button>
         <button id="buka-pengaturan" class="menu-settings">⚙ &nbsp; PENGATURAN</button>
       </div>
       <div class="menu-car"><span class="car-line"></span><div><small>GARASI</small><b>ARENA GT <i>///</i></b></div><span class="car-spec">RWD <b>·</b> DRIFT SPEC</span></div>
