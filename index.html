@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Three.js Drift Arena</title>
+  <title>Drift Arena</title>
   <link rel="stylesheet" href="/src/style.css">
   <style>
     /* Tutorial Overlay Styles */
@@ -345,38 +345,42 @@
   <div id="transisi"></div>
 
   <main id="menu-awal" aria-label="Lobby">
-    <div class="menu-glow"></div>
-    <header class="menu-top"><span class="menu-brand"><i>DA</i> DRIFT ARENA</span><span class="menu-season">STREET SERIES <b>01</b></span></header>
+    <header class="menu-top">
+      <span class="menu-brand"><i aria-hidden="true"></i>DRIFT <em>ARENA</em></span>
+      <nav class="menu-actions" aria-label="Opsi lobi">
+        <button id="buka-pengaturan" class="menu-settings" aria-label="Pengaturan" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
+          <span>Pengaturan</span>
+        </button>
+      </nav>
+    </header>
     <section class="menu-copy">
-      <p class="menu-eyebrow"><span></span> LOBI PEMBALAP</p>
-      <h1>OWN THE<br><em>SLIDE.</em></h1>
-      <h2 class="judul-peta">Pilih lintasan</h2>
+      <p class="menu-eyebrow">LOBI PEMBALAP</p>
+      <h1>Pilih <em>lintasan</em></h1>
       <div class="menu-modes" role="group" aria-label="Pilih lintasan">
         <button class="mode-card aktif" data-peta="arena" aria-pressed="true">
           <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M8 29C0 21 7 7 16 7c11 0 17 22 28 22a11 11 0 0 0 0-22C33 7 26 29 16 29Z"/></svg>
-          <span><b>Arena Drift</b><small>Latihan drift</small></span><i>01</i>
+          <span><b>Arena Drift</b><small>Latihan bebas</small></span><i aria-hidden="true"></i>
         </button>
         <button class="mode-card" data-peta="teluk" aria-pressed="false">
           <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M12 32h37c9 0 8-8 3-8s-6-4-1-6C64 11 44-3 42 7c-1 4 8 2 6 7s-7 2-11 6-10 4-10 0 8-7 5-13-11-6-13 1-6 7-8 3-4-9-7-5 1 11 7 11 10 2 8 6-10-1-11 5q0 4 4 4Z"/></svg>
-          <span><b>Sirkuit Teluk Selatan</b><small>4 km · Aspal rata</small></span><i>02</i>
+          <span><b>Teluk Selatan</b><small>Sirkuit · 4 km</small></span><i aria-hidden="true"></i>
         </button>
       </div>
       <div class="pilihan-sesi">
-        <label for="sesi">Sesi</label>
+        <label for="sesi">Mode permainan</label>
         <select id="sesi">
           <option value="manual">Free Drive</option>
           <option value="showcase">Drift Showcase · Arena Drift</option>
         </select>
       </div>
       <div id="status-peta" role="status"></div>
-      <div class="menu-actions">
-        <button id="mulai-arena" class="menu-start" disabled><span>MULAI BALAP</span><b>→</b></button>
-        <button id="buka-pengaturan" class="menu-settings">⚙ &nbsp; PENGATURAN</button>
-      </div>
-      <div class="menu-car"><span class="car-line"></span><div><small>GARASI</small><b>ARENA GT <i>///</i></b></div><span class="car-spec">RWD <b>·</b> DRIFT SPEC</span></div>
-      <p class="menu-hint">WASD / ARROW KEYS <span>•</span> SPACE HANDBRAKE</p>
+      <button id="mulai-arena" class="menu-start" disabled><span>Mulai balap</span><svg viewBox="0 0 28 20" aria-hidden="true"><path d="m3 2 8 8-8 8m11-16 8 8-8 8"/></svg></button>
     </section>
-    <footer class="menu-footer"><span>DRIVE YOUR LINE</span><span>© DRIFT ARENA</span></footer>
+    <footer class="menu-footer">
+      <div class="menu-hint"><kbd>WASD</kbd> Kemudi <kbd>Spasi</kbd> Rem tangan <kbd>Esc</kbd> Jeda</div>
+      <div class="menu-car"><div><small>Pembalap</small><b></b></div><span class="car-spec"></span></div>
+    </footer>
   </main>
 
   <div id="vignette"></div>
@@ -387,16 +391,13 @@
         <div class="lencana">DA</div>
         <div class="merek-teks">
           <b>Drift Arena</b>
-          <small>TURBO EDITION</small>
+          <small id="mode-teks">Free Drive</small>
         </div>
-      </div>
-      <div id="mode-pill">
-        <i></i><span id="mode-teks">Cinematic Drift</span>
       </div>
     </div>
 
     <div id="skor-panel">
-      <div class="label-skor">SCORE</div>
+      <div class="label-skor">SKOR DRIFT</div>
       <div id="skor-angka">0</div>
       <div class="baris-skor">
         <span id="kombinasi">x1.0</span>
@@ -423,7 +424,7 @@
           <span id="sudut-angka">0</span>
           <span class="derajat">°</span>
         </div>
-        <div class="label-drift">DRIFT ANGLE</div>
+        <div class="label-drift">SUDUT DRIFT</div>
         <div class="meter-sudut">
           <i id="bar-sudut"></i>
         </div>
@@ -524,18 +525,16 @@
     </div>
   </div>
 
-  <div id="pengaturan-grafik">
-    <button id="tombol-grafik" aria-expanded="false">⚙ Graphics</button>
-    <div id="panel-grafik" hidden>
-      <h2>Graphics Settings</h2>
+    <dialog id="panel-grafik" aria-labelledby="judul-grafik">
+      <form method="dialog"><h2 id="judul-grafik">Pengaturan</h2><button aria-label="Tutup pengaturan">×</button></form>
       <label for="kualitas-grafik">Preset</label>
       <select id="kualitas-grafik">
-        <option value="rendah">Low Performance</option>
-        <option value="sedang" selected>Balanced</option>
-        <option value="tinggi">High Quality</option>
-        <option value="kustom">Custom</option>
+        <option value="rendah">Hemat</option>
+        <option value="sedang" selected>Seimbang</option>
+        <option value="tinggi">Kualitas tinggi</option>
+        <option value="kustom">Kustom</option>
       </select>
-      <label for="resolusi-grafik">Resolution Scale</label>
+      <label for="resolusi-grafik">Skala resolusi</label>
       <select id="resolusi-grafik">
         <option value="0.75">75% (Performance)</option>
         <option value="1" selected>100% (Balanced)</option>
@@ -543,14 +542,13 @@
       </select>
       <label class="opsi-centang">
         <input type="checkbox" id="bayangan-grafik" checked />
-        Enable Shadows
+        Bayangan
       </label>
       <label class="opsi-centang">
         <input type="checkbox" id="fps-grafik" />
-        Show FPS Counter
+        Tampilkan FPS
       </label>
-    </div>
-  </div>
+    </dialog>
 
   <div id="kontrol-sentuh">
     <div class="grup grup-kiri">

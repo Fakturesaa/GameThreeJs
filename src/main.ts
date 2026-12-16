@@ -26,8 +26,7 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 
-const tombolGrafik = document.querySelector<HTMLButtonElement>('#tombol-grafik')
-const panelGrafik = document.querySelector<HTMLDivElement>('#panel-grafik')
+const panelGrafik = document.querySelector<HTMLDialogElement>('#panel-grafik')!
 const kualitasGrafik = document.querySelector<HTMLSelectElement>('#kualitas-grafik')
 const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-grafik')
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
@@ -37,7 +36,7 @@ const kartuPeta = document.querySelectorAll<HTMLButtonElement>('[data-peta]')
 const sesi = document.querySelector<HTMLSelectElement>('#sesi')!
 const statusPeta = document.querySelector<HTMLElement>('#status-peta')!
 document.querySelector<HTMLButtonElement>('#buka-pengaturan')?.addEventListener('click', () => {
-  tombolGrafik?.click()
+  panelGrafik.showModal()
 })
 
 let komposer: EffectComposer | null = null
@@ -86,12 +85,6 @@ function terapkanPengaturanGrafik(): void {
   simpanPengaturanGrafik()
 }
 
-tombolGrafik?.addEventListener('click', () => {
-  if (!panelGrafik) return
-  const buka = panelGrafik.hidden
-  panelGrafik.hidden = !buka
-  tombolGrafik?.setAttribute('aria-expanded', String(buka))
-})
 kualitasGrafik?.addEventListener('change', () => {
   if (!resolusiGrafik || !bayanganGrafik) return
   if (kualitasGrafik.value === 'rendah') { resolusiGrafik.value = '0.75'; bayanganGrafik.checked = false }
@@ -311,6 +304,9 @@ async function mulai(): Promise<void> {
     pilihan = peta
     tombolMulai.disabled = true
     sesi.options[1].disabled = peta === 'teluk'
+    for (const item of Array.from(sesi.options)) {
+      item.hidden = item.disabled || (peta === 'arena' && ['time','lawan','daring'].includes(item.value))
+    }
     if (peta === 'teluk' && sesi.value === 'showcase') sesi.value = 'manual'
     if (peta === 'arena' && ['time', 'lawan', 'daring'].includes(sesi.value)) sesi.value = 'manual'
     kartuPeta.forEach(kartu => {
