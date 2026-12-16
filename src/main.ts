@@ -32,7 +32,23 @@ const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-graf
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
 const menuAwal = document.querySelector<HTMLElement>('#menu-awal')
+let modeLobi: 'showcase' | 'manual' = 'showcase'
+let aktifkanGameplay: (() => void) | null = null
+document.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((kartu) => {
+  kartu.addEventListener('click', () => {
+    modeLobi = kartu.dataset.mode === 'manual' ? 'manual' : 'showcase'
+    document.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((item) => {
+      const aktif = item === kartu
+      item.classList.toggle('aktif', aktif)
+      item.setAttribute('aria-pressed', String(aktif))
+    })
+  })
+})
 document.querySelector<HTMLButtonElement>('#mulai-arena')?.addEventListener('click', () => {
+  aktifkanGameplay?.()
+  if (modeLobi === 'manual') {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }))
+  }
   menuAwal?.classList.add('tutup')
 })
 document.querySelector<HTMLButtonElement>('#buka-pengaturan')?.addEventListener('click', () => {
@@ -301,6 +317,7 @@ async function mulai(): Promise<void> {
     manajer,
     tabrakan,
   })
+  aktifkanGameplay = mobil.mulaiGameplay
 
   statusTerjaga.textContent =
     `Jalur ${lintasan.panjang.toFixed(0)} m · lebar ${lintasan.lebar.toFixed(1)} m`

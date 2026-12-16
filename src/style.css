@@ -38,6 +38,15 @@ body:not(.siap) #menu-awal { visibility: hidden; opacity: 0; }
 .menu-copy h1 { margin:18px 0 14px; font-size:clamp(58px, 9vw, 112px); line-height:.82; letter-spacing:-.065em; font-weight:900; }
 .menu-copy h1 em { color:var(--aksen); font-style:normal; }
 .menu-subtitle { color:rgba(247,244,238,.65); font-size:15px; max-width:370px; }
+.menu-modes { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:24px; }
+.mode-card { min-height:72px; display:grid; grid-template-columns:24px 1fr auto; align-items:center; gap:9px; padding:10px; text-align:left; color:#f7f4ee; border:1px solid rgba(255,255,255,.14); background:rgba(12,14,19,.62); cursor:pointer; font-family:var(--font-hud); transition:border-color .2s,background .2s,transform .2s; }
+.mode-card:hover { transform:translateY(-2px); border-color:rgba(255,180,46,.55); }
+.mode-card.aktif { border-color:var(--aksen); background:linear-gradient(125deg,rgba(255,180,46,.16),rgba(12,14,19,.78)); box-shadow:inset 0 0 22px rgba(255,180,46,.06); }
+.mode-icon { color:var(--aksen); font-size:20px; text-align:center; }
+.mode-card span:nth-child(2) { display:grid; gap:4px; }
+.mode-card b { font-size:10px; letter-spacing:.08em; }
+.mode-card small { color:rgba(247,244,238,.48); font-size:9px; }
+.mode-card > i { color:rgba(247,244,238,.3); font-size:9px; font-style:normal; align-self:start; }
 .menu-actions { display:flex; gap:12px; margin-top:32px; flex-wrap:wrap; }
 .menu-start,.menu-settings { min-height:54px; padding:0 20px; border:1px solid rgba(255,255,255,.18); color:white; font:700 12px var(--font-hud); letter-spacing:.12em; cursor:pointer; transition:transform .2s,background .2s; }
 .menu-start { display:flex; align-items:center; gap:35px; background:var(--aksen); color:#17110a; border-color:var(--aksen); }
@@ -55,7 +64,7 @@ body:not(.siap) #menu-awal { visibility: hidden; opacity: 0; }
 .car-spec b { color:var(--aksen); padding:0 5px; }
 .menu-hint { margin-top:24px; color:rgba(247,244,238,.4); font-size:9px; letter-spacing:.13em; }
 .menu-hint span { color:var(--aksen); padding:0 8px; }
-@media(max-width:600px) { #menu-awal { background:linear-gradient(90deg,rgba(7,9,13,.92),rgba(7,9,13,.5)),linear-gradient(0deg,rgba(7,9,13,.65),transparent); padding:22px; } .menu-copy { padding:25px 0; } .menu-season { font-size:9px; } .car-spec { display:none; } }
+@media(max-width:600px) { #menu-awal { background:linear-gradient(90deg,rgba(7,9,13,.92),rgba(7,9,13,.5)),linear-gradient(0deg,rgba(7,9,13,.65),transparent); padding:22px; } .menu-copy { padding:25px 0; } .menu-season { font-size:9px; } .car-spec { display:none; } .menu-modes { grid-template-columns:1fr; } .mode-card { min-height:60px; } }
 
 html,
 body {
