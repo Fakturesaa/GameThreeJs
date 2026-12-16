@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { indukKerucut } from './kerucut.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const BERKAS_LINTASAN = {
@@ -190,9 +191,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
     if (!mesh.isMesh || !mesh.visible || !mesh.castShadow) return
     // Kerucut arena perlu tetap menjadi objek terpisah agar dapat dianimasikan
     // saat tertabrak, jangan satukan ke mesh statis.
-    for (let induk: THREE.Object3D | null = mesh; induk; induk = induk.parent) {
-      if (/^Pembatas_Arena_Kerucut(?:[_.\d]|$)/i.test(induk.name)) return
-    }
+    if (indukKerucut(mesh)) return
     daftarMesh.push(mesh)
   })
   if (daftarMesh.length <= 1) return
