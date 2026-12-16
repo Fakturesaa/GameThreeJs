@@ -4,24 +4,71 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0d0b0a" />
-    <meta name="description" content="Game berkendara 3D di desa virtual dengan Three.js" />
-    <title>Arena Drive - Rute Jalan</title>
+    <meta name="theme-color" content="#090b10" />
+    <meta name="description" content="Arena Drift - drift sinematik dengan mobil FR klasik di sirkuit virtual" />
+    <title>Arena Drift — 180SX Cinematic Run</title>
   </head>
   <body>
     <canvas id="game"></canvas>
 
-    <div id="hud">
-      <h1>Lintasan Sirkuit</h1>
-      <p id="status" aria-live="polite">Memuat lintasan…</p>
-      <p id="petunjuk">WASD / tombol layar: berkendara · Spasi: rem tangan · R: kembali ke lintasan</p>
+    <div id="vignette" aria-hidden="true"></div>
+
+    <div id="lapisan-hud">
+      <div id="hud-atas">
+        <div id="merek">
+          <span class="lencana">FR</span>
+          <span class="merek-teks">
+            <b>180SX</b>
+            <small>FR · Drift Spec</small>
+          </span>
+        </div>
+
+        <div id="mode-pill">
+          <i aria-hidden="true"></i>
+          <span id="mode-teks">Cinematic Drift</span>
+        </div>
+      </div>
+
+      <div id="skor-panel">
+        <div class="label-skor">Drift Score</div>
+        <div id="skor-angka">0</div>
+        <div class="baris-skor">
+          <span id="kombinasi">x1.0</span>
+          <span id="status-drift">Menyiapkan</span>
+        </div>
+      </div>
+
+      <div id="telemetri">
+        <section id="sudut-panel" aria-label="Sudut drift">
+          <div class="angka-drift"><span id="sudut-angka">0</span><span class="derajat">°</span></div>
+          <div class="label-drift">Drift Angle</div>
+          <div class="meter-sudut" aria-hidden="true">
+            <i id="bar-sudut"></i>
+            <b class="tanda" style="left: 50%"></b>
+            <b class="tanda" style="left: 75%"></b>
+          </div>
+          <div id="status-sudut">Siap</div>
+        </section>
+
+        <section id="kecepatan-panel" aria-label="Kecepatan">
+          <div class="baris-kecepatan">
+            <span id="kecepatan">0</span>
+            <span class="unit-kecepatan">KM/H</span>
+          </div>
+          <div class="kaki-kecepatan">
+            <span class="label-kecepatan">Speed</span>
+            <span id="gigi">1</span>
+          </div>
+          <div class="meter-kecepatan" aria-hidden="true"><i id="bar-kecepatan"></i></div>
+        </section>
+      </div>
+
+      <div id="petunjuk">
+        <b>WASD</b> mengemudi · <b>SPASI</b> rem tangan · <b>C</b> sinematik · <b>R</b> ulang
+      </div>
     </div>
 
-    <div id="speedo" aria-label="Kecepatan">
-      <span id="kecepatan">0</span>
-      <small>km/jam</small>
-    </div>
-
+    <!-- Panel pengaturan tetap memakai id yang sama agar logika main.ts utuh. -->
     <section id="pengaturan-grafik" aria-label="Pengaturan grafik">
       <button id="tombol-grafik" type="button" aria-expanded="false" aria-controls="panel-grafik">⚙ Grafik</button>
       <div id="panel-grafik" hidden>
@@ -56,7 +103,13 @@
       </div>
     </div>
 
-    <div id="info"><b>W</b>: maju · <b>S</b>: mundur · <b>A</b>: belok kiri · <b>D</b>: belok kanan · <b>Spasi</b>: rem tangan · <b>R</b>: kembali ke lintasan</div>
+    <div id="transisi" aria-hidden="true"></div>
+
+    <div id="pemuatan">
+      <div class="judul-pemuatan">ARENA <b>DRIFT</b></div>
+      <p id="status" aria-live="polite">Memuat arena…</p>
+      <div class="garis-pemuatan" aria-hidden="true"></div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
