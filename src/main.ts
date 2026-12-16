@@ -1,13 +1,10 @@
 ﻿import './style.css'
 import * as THREE from 'three'
 import { gabungkanModelStatis, setupWorld } from './world.ts'
-import { bersihkanRumputDiJalan, buatLintasan, sembunyikanPembatasTepiJalan } from './lintasan.ts'
+import { buatLintasan } from './lintasan.ts'
 import { setupMobil } from './mobil.ts'
 import { buatTabrakan } from './tabrakan.ts'
-import {
-  PengaturanRenderBergantungTampilan,
-  FPSMonitor,
-} from './optimasi.ts'
+import { FPSMonitor } from './optimasi.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
@@ -40,7 +37,7 @@ terapkanPixelRatio()
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.05
+renderer.toneMappingExposure = 1.12
 
 // FPS monitor untuk mengukur hasil optimasi
 const fpsMonitor = new FPSMonitor({ posisikan: 'kanan-atas' })
@@ -108,17 +105,11 @@ manajer.onProgress = (_url, terMuuat, total) => {
   }
 }
 
-// View-dependent rendering untuk mengatur visibilitas berdasarkan kamera
-const renderTampilan = new PengaturanRenderBergantungTampilan(kamera)
-
 async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
   renderer.shadowMap.enabled = bayanganGrafik?.checked ?? true
 
   const lintasan = buatLintasan(dunia.model)
-  bersihkanRumputDiJalan(dunia.model, lintasan)
-  // Sembunyikan semua pembatas/pagar/dinding/guardrail yang menempel di tepi jalan.
-  sembunyikanPembatasTepiJalan(dunia.model)
   const tabrakan = buatTabrakan(dunia.model)
   gabungkanModelStatis(dunia.model)
 
@@ -134,20 +125,13 @@ async function mulai(): Promise<void> {
     `Jalur ${lintasan.panjang.toFixed(0)} m (${km.toFixed(2)} km) - ` +
     `lebar ${lintasan.lebar.toFixed(1)} m`
 
-  let frame = 0
   let kmhTerakhir = -1
   renderer.setAnimationLoop(() => {
     const delta = Math.min(jam.getDelta(), 0.05)
 
     mobil.update(delta, kamera)
+    tabrakan.perbarui(delta)
     dunia.perbaruiMatahari(mobil.posisi)
-
-    // Update view-dependent rendering
-    renderTampilan.perbarui()
-
-    // View-dependent rendering dihapus agar tidak bentrok dengan culling
-
-    frame++
 
     fpsMonitor.tick()
 
