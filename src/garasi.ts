@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { ModeKamera, SpekGarasi } from './jenis.ts'
+import { MODE_KAMERA, NAMA_KAMERA, type ModeKamera, type SpekGarasi } from './jenis.ts'
 import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
 import { Garasi3D } from './garasi3d.ts'
 import type { PresetKamera, StatusKamera } from './garasiKamera.ts'
@@ -24,12 +24,14 @@ const LABEL_MESIN: Record<SpekGarasi['mesin'], string> = { standar: 'Standar', s
 const TOP_SPEED: Record<SpekGarasi['mesin'], number> = { standar: 160, sport: 180, turbo: 200 }
 const LABEL_TRANSMISI: Record<SpekGarasi['transmisi'], string> = { auto: 'Otomatis', manual: 'Manual' }
 const LABEL_BAN: Record<SpekGarasi['ban'], string> = { jalan: 'Jalan', semi: 'Semi-slick', drift: 'Drift' }
-const LABEL_KAMERA: Record<ModeKamera, string> = { kejar: 'Kejar', kap: 'Kap mesin', bumper: 'Bumper', orbit: 'Orbit' }
+const LABEL_KAMERA: Record<ModeKamera, string> = NAMA_KAMERA
 
 export function muatSpek(): SpekGarasi {
   try {
-    const mentah = JSON.parse(localStorage.getItem(KUNCI) ?? 'null') as Partial<SpekGarasi> | null
+    const mentah = JSON.parse(localStorage.getItem(KUNCI) ?? 'null') as
+      (Partial<Omit<SpekGarasi, 'kamera'>> & { kamera?: ModeKamera | 'bumper' }) | null
     if (!mentah) return { ...SPEK_AWAL }
+    const kamera = mentah.kamera === 'bumper' ? 'interior' : mentah.kamera
     return {
       mobil: dataMobil(mentah.mobil).id,
       nama: typeof mentah.nama === 'string' ? mentah.nama.slice(0, 16) : SPEK_AWAL.nama,
@@ -37,7 +39,7 @@ export function muatSpek(): SpekGarasi {
       mesin: ['standar', 'sport', 'turbo'].includes(mentah.mesin ?? '') ? mentah.mesin! : SPEK_AWAL.mesin,
       transmisi: mentah.transmisi === 'manual' ? 'manual' : 'auto',
       ban: ['jalan', 'semi', 'drift'].includes(mentah.ban ?? '') ? mentah.ban! : SPEK_AWAL.ban,
-      kamera: ['kejar', 'kap', 'bumper', 'orbit'].includes(mentah.kamera ?? '') ? mentah.kamera! : 'kejar',
+      kamera: kamera && MODE_KAMERA.includes(kamera) ? kamera : SPEK_AWAL.kamera,
       sayap: Number.isFinite(mentah.sayap) ? THREE.MathUtils.clamp(mentah.sayap!, 0, 1) : SPEK_AWAL.sayap,
       tinggi: Number.isFinite(mentah.tinggi) ? THREE.MathUtils.clamp(mentah.tinggi!, 0, 1) : SPEK_AWAL.tinggi,
     }
@@ -61,7 +63,7 @@ export function catBodi(akar: THREE.Object3D, warna: string): THREE.MeshStandard
       if (!(bahan instanceof THREE.MeshStandardMaterial)) continue
       // The Venturi has explicit paint slots; leave rubber, trim and lamps intact.
       if (bahan.name.startsWith('Venturi_') && bahan.name !== 'Venturi_Paint') continue
-      if (/tire|glass|light|lamp|brake|chrome/i.test(bahan.name)) continue
+      if (/tire|glass|window|salon|light|lamp|brake|chrome/i.test(bahan.name)) continue
       if (bahan.transparent && bahan.opacity < 0.85) continue
       if (bahan.metalness > 0.82 && bahan.roughness < 0.28) continue
       hasil.push(bahan)
@@ -97,14 +99,18 @@ export function pasangGarasi(
     profil.clear()
     for (const item of MOBIL) {
       try {
-        const raw = JSON.parse(localStorage.getItem(`${KUNCI}-${item.id}`) ?? 'null') as SpekGarasi | null
-        if (raw && /^#[0-9a-f]{6}$/i.test(raw.cat) && ['standar', 'sport', 'turbo'].includes(raw.mesin)
-          && ['jalan', 'semi', 'drift'].includes(raw.ban) && ['auto', 'manual'].includes(raw.transmisi)
-          && ['kejar', 'kap', 'bumper', 'orbit'].includes(raw.kamera)
+        const raw = JSON.parse(localStorage.getItem(`${KUNCI}-${item.id}`) ?? 'null') as
+          (Partial<Omit<SpekGarasi, 'kamera'>> & { kamera?: ModeKamera | 'bumper' }) | null
+        const kamera = raw?.kamera === 'bumper' ? 'interior' : raw?.kamera
+        if (raw && /^#[0-9a-f]{6}$/i.test(raw.cat ?? '') && ['standar', 'sport', 'turbo'].includes(raw.mesin ?? '')
+          && ['jalan', 'semi', 'drift'].includes(raw.ban ?? '') && ['auto', 'manual'].includes(raw.transmisi ?? '')
+          && kamera && MODE_KAMERA.includes(kamera)
           && Number.isFinite(raw.sayap) && Number.isFinite(raw.tinggi)) {
           profil.set(item.id, {
-            ...raw, mobil: item.id, nama: spek.nama,
-            sayap: THREE.MathUtils.clamp(raw.sayap, 0, 1), tinggi: THREE.MathUtils.clamp(raw.tinggi, 0, 1),
+            nama: spek.nama,
+            cat: raw.cat!, mesin: raw.mesin!, transmisi: raw.transmisi!, ban: raw.ban!,
+            kamera, mobil: item.id,
+            sayap: THREE.MathUtils.clamp(raw.sayap!, 0, 1), tinggi: THREE.MathUtils.clamp(raw.tinggi!, 0, 1),
           })
         }
       } catch { /* Invalid saved profiles use the catalog preset. */ }
@@ -196,10 +202,7 @@ export function pasangGarasi(
             </label>
             <label class="g3d-medan">Kamera awal
               <select id="garasi-kamera">
-                <option value="kejar">Kejar</option>
-                <option value="kap">Kap mesin</option>
-                <option value="bumper">Bumper</option>
-                <option value="orbit">Orbit</option>
+                ${MODE_KAMERA.map(mode => `<option value="${mode}">${NAMA_KAMERA[mode]}</option>`).join('')}
               </select>
             </label>
           </div>

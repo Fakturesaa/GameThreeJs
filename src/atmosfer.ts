@@ -32,7 +32,8 @@ export function buatHujan() {
         vec3 jatuh = vec3(1.5, -18., 0.);
         vec3 p = mod(position + jatuh * detik - cameraPosition + 12., 24.) - 12.;
         float ujung = float(gl_VertexID % 2);
-        alpha = (.06 + .26 * ujung) * (1. - smoothstep(5., 12., length(p)));
+        float jarak = length(p);
+        alpha = (.06 + .26 * ujung) * smoothstep(1.2, 2., jarak) * (1. - smoothstep(5., 12., jarak));
         gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + p + jatuh * ujung * .023, 1.);
       }`,
     fragmentShader: /* glsl */ `

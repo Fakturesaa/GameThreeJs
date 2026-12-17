@@ -3,11 +3,15 @@ export function bacaStik(pad?: Gamepad, sebelumnya = 0) {
   let tombol = 0
   pad?.buttons.forEach((b, i) => { if (b.pressed) tombol |= 1 << i })
   const baru = tombol & ~sebelumnya
-  const sumbu = pad?.axes[0] ?? 0
+  const sumbu = (i: number) => {
+    const nilai = pad?.axes[i] ?? 0
+    return Math.sign(nilai) * Math.max(0, (Math.abs(nilai) - .14) / .86)
+  }
   const pedal = (i: number) => Math.max(0, ((pad?.buttons[i]?.value ?? 0) - .04) / .96)
   return {
     tombol,
-    belok: -Math.sign(sumbu) * Math.max(0, (Math.abs(sumbu) - .14) / .86),
+    belok: -sumbu(0),
+    lihatX: sumbu(2), lihatY: sumbu(3),
     gas: pedal(7), rem: pedal(6),
     tangan: !!(tombol & 1), // Silang
     ditekan: (i: number) => !!(baru & (1 << i)),
