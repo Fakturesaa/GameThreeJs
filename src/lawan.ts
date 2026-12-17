@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { catBodi } from './garasi.ts'
 import { silangGerbang, type Gerbang, type HasilJalur } from './jalur.ts'
-import type { PesertaBalap } from './balapan.ts'
+import { LAP_BALAP_AI, type PesertaBalap } from './balapan.ts'
+import { kontakMobil, type BodiMobil } from './kontakMobil.ts'
+import { posisiGrid } from './gridStart.ts'
 import { buatMobilLawan } from './modelLawan.ts'
 import { cariPermukaanJalan, type Lintasan } from './lintasan.ts'
 
@@ -18,6 +20,7 @@ interface MobilLawan {
   x: number
   z: number
   jarakLap: number
+  offset: number
 }
 
 const WARNA = [
@@ -73,24 +76,26 @@ export class Armada {
       const grup = await buatMobilLawan(info.warna)
       const roda: THREE.Object3D[] = []
       grup.traverse(obj => { if (/^wheel_(fl|fr|rl|rr)$/.test(obj.name)) roda.push(obj) })
-      const titik = jalur.titik[0]
-      const offset = (i - 1) * 3
-      grup.position.set(titik.x - titik.dz * offset, titik.y, titik.z + titik.dx * offset)
+      const grid = posisiGrid(lintasan, jalur, i)
+      const { indeks, offset } = grid
+      const titik = jalur.titik[Math.floor(indeks) % jalur.titik.length]
+      grup.position.set(grid.x, titik.y, grid.z)
       grup.position.y = this.tinggiJalan(grup.position.x, grup.position.z, titik.y) + 0.025
-      grup.rotation.y = Math.atan2(-titik.dx, -titik.dz)
+      grup.rotation.y = grid.rot
       scene.add(grup)
       this.mobil.push({
         nama: info.nama,
         warna: info.warna,
         grup,
         roda,
-        indeks: 0,
+        indeks,
         laju: 0,
         lap: 0,
         cp: 0,
         x: grup.position.x,
         z: grup.position.z,
         jarakLap: 0,
+        offset,
       })
     }
   }
@@ -117,7 +122,7 @@ export class Armada {
     dt: number,
     jalur: HasilJalur,
     gerbang: Gerbang[],
-    pemain: { x: number; z: number },
+    _pemain: { x: number; z: number },
     dijeda: boolean,
   ): PesertaBalap[] {
     if (dijeda || jalur.titik.length < 2) {
@@ -126,28 +131,24 @@ export class Armada {
     const n = jalur.titik.length
     const jarakTitik = Math.max(0.1, jalur.panjang / n)
     for (const mobil of this.mobil) {
-      if (mobil.lap >= 3) continue
+      if (mobil.lap >= LAP_BALAP_AI) continue
       const i0 = Math.floor(mobil.indeks) % n
       const i1 = (i0 + Math.ceil(30 / jarakTitik)) % n
       const a = jalur.titik[i0]
       const b = jalur.titik[i1]
       const belok = 1 - (a.dx * b.dx + a.dz * b.dz)
-      const target = (mobil.nama === 'NORD' ? 28 : mobil.nama === 'SENJA' ? 25 : 23) * (1 - THREE.MathUtils.clamp(belok, 0, 1) * 0.55)
-      mobil.laju += (target - mobil.laju) * (1 - Math.exp(-1.4 * dt))
+      const target = (mobil.nama === 'NORD' ? 45 : mobil.nama === 'SENJA' ? 43 : 41) * (1 - THREE.MathUtils.clamp(belok, 0, 1) * 0.45)
+      mobil.laju += THREE.MathUtils.clamp(target - mobil.laju, -22 * dt, 10 * dt)
       const xLama = mobil.x
       const zLama = mobil.z
       mobil.indeks = (mobil.indeks + (mobil.laju * dt) / jarakTitik) % n
       const dasar = jalur.titik[Math.floor(mobil.indeks) % n]
       const depan = jalur.titik[(Math.floor(mobil.indeks) + 1) % n]
       const u = mobil.indeks % 1
-      const slot = this.mobil.indexOf(mobil) - 1
       const px = -dasar.dz
       const pz = dasar.dx
-      const x = THREE.MathUtils.lerp(dasar.x, depan.x, u) + px * slot * 3
-      const z = THREE.MathUtils.lerp(dasar.z, depan.z, u) + pz * slot * 3
-      const dx = x - pemain.x
-      const dz = z - pemain.z
-      if (dx * dx + dz * dz < 10) mobil.laju *= 0.96
+      const x = THREE.MathUtils.lerp(dasar.x, depan.x, u) + px * mobil.offset
+      const z = THREE.MathUtils.lerp(dasar.z, depan.z, u) + pz * mobil.offset
       mobil.x = x
       mobil.z = z
       mobil.jarakLap += Math.hypot(x - xLama, z - zLama)
@@ -191,13 +192,18 @@ export class Armada {
     this.hantu.rotation.y = sampel.rot
   }
 
-  dorongPemain(pemain: { x: number; z: number }, dorong: (x: number, z: number, kuat: number) => void): void {
-    for (const mobil of this.mobil) {
-      const dx = pemain.x - mobil.x
-      const dz = pemain.z - mobil.z
-      const jarak = Math.hypot(dx, dz)
-      if (jarak > 2.3 || jarak < 0.001) continue
-      dorong(dx / jarak, dz / jarak, (2.3 - jarak) * 0.35)
+  dorongPemain(pemain: BodiMobil, dorong: (x: number, z: number, kuat: number) => void): void {
+    const posisi = { ...pemain }
+    for (let iterasi = 0; iterasi < 4; iterasi++) {
+      for (const mobil of this.mobil) {
+        const kontak = kontakMobil(posisi, { x: mobil.x, z: mobil.z, rot: mobil.grup.rotation.y })
+        if (!kontak) continue
+        const kuat = kontak.dalam + 0.01
+        posisi.x += kontak.x * kuat
+        posisi.z += kontak.z * kuat
+        dorong(kontak.x, kontak.z, kuat)
+        mobil.laju = Math.max(0, mobil.laju - Math.min(4, kuat * 2))
+      }
     }
   }
 

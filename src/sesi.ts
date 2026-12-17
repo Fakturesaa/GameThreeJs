@@ -7,6 +7,7 @@ import type { Lintasan } from './lintasan.ts'
 import type { Gerbang, HasilJalur } from './jalur.ts'
 import { Balapan, formatWaktuBalap, type StatusBalapan } from './balapan.ts'
 import { Armada } from './lawan.ts'
+import { posisiGrid } from './gridStart.ts'
 import { Minimap } from './minimap.ts'
 import { pasangGarasi } from './garasi.ts'
 import { RuangDaring } from './daring.ts'
@@ -20,7 +21,7 @@ const DESKRIPSI: Partial<Record<ModeSesi, string>> = {
   showcase: 'Demo drift sinematik di Arena. Tekan WASD untuk mengambil alih.',
   time: '3 lap di Teluk Selatan. Lewati checkpoint berurutan dan kejar rekor lap beserta ghost-mu.',
   drift: '90 detik untuk mengumpulkan poin. Pertahankan sudut dan combo untuk mencapai target.',
-  lawan: '3 lap melawan 3 pembalap AI di Sirkuit Teluk Selatan.',
+  lawan: '5 lap melawan 3 pembalap AI tingkat Hard di Sirkuit Teluk Selatan.',
   daring: 'Balapan 2–4 pemain. Masukkan kode room yang sama; host memulai bersama. Server harus aktif.',
 }
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -168,8 +169,8 @@ export function pasangSesi(opsi: {
       jalur = opsi.jalur()
       gerbang = balapan.muat(opsi.peta(), jalur, opsi.lintasan().lebar)
       if (['time', 'lawan', 'daring'].includes(mode)) {
-        const t = jalur.titik[0]
-        mobil.pindah(t.x + t.dx * 3, t.z + t.dz * 3, Math.atan2(-t.dx, -t.dz))
+        const grid = posisiGrid(opsi.lintasan(), jalur, mode === 'lawan' ? 3 : 0)
+        mobil.pindah(grid.x, grid.z, grid.rot)
       }
       if (mode === 'lawan') await armada.siapkan(scene, 3, jalur, opsi.lintasan())
       if (mode === 'time') await armada.siapkanHantu(scene)
@@ -281,9 +282,12 @@ export function pasangSesi(opsi: {
       const hitung = (status?.hitung ?? 0) > 0
       mobil.setJeda(beku || hitung || jeda)
       mobil.update(dt, kamera, stik)
-      const p = mobil.snapshot()
+      let p = mobil.snapshot()
       const peserta = mode === 'lawan' ? armada.perbarui(dt, jalur, gerbang, p, beku || hitung) : mode === 'daring' ? daring.peserta() : []
-      if (mode === 'lawan' && !beku && !hitung) armada.dorongPemain(p, mobil.dorong)
+      if (mode === 'lawan' && !beku && !hitung) {
+        armada.dorongPemain(p, mobil.dorong)
+        p = mobil.snapshot()
+      }
       if (mode === 'daring' && daring.pemenang) balapan.akhiri()
       status = balapan.perbarui(mode === 'daring' ? langkahNyata : dt, p.x, p.y, p.z, p.rot, mobil.drift.skor, peserta, beku)
       if (mode === 'time') armada.taruhHantu(hitung || status.selesai ? null : balapan.hantuSaat(status.waktuLap))

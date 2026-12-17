@@ -37,6 +37,7 @@ interface SampelHantu {
 }
 
 const LAP_LOMBA = 3
+export const LAP_BALAP_AI = 5
 const DURASI_DRIFT = 90
 
 function kunciRekor(peta: string, mode: ModeSesi): string {
@@ -192,6 +193,7 @@ export class Balapan {
     lawan: PesertaBalap[],
     dijeda: boolean,
   ): StatusBalapan {
+    const lapTotal = this.mode === 'lawan' ? LAP_BALAP_AI : LAP_LOMBA
     let langkah = dt
     if (!dijeda && this.hitung > 0) {
       langkah = Math.max(0, dt - this.hitung)
@@ -213,7 +215,7 @@ export class Balapan {
             this.simpanLap()
             this.waktuLap = 0
             this.jarakLap = 0
-            if (this.lap >= LAP_LOMBA) {
+            if (this.lap >= lapTotal) {
               this.selesai = true
             }
           }
@@ -227,7 +229,7 @@ export class Balapan {
     this.zLama = z
     this.siap = true
 
-    if (this.mode === 'lawan' && lawan.some(p => p.lap >= LAP_LOMBA)) this.selesai = true
+    if (this.mode === 'lawan' && lawan.some(p => p.lap >= lapTotal)) this.selesai = true
     const pemain: PesertaBalap = {
       nama: 'KAMU',
       lap: this.lap,
@@ -246,8 +248,8 @@ export class Balapan {
 
     return {
       mode: this.mode,
-      lap: Math.min(LAP_LOMBA, this.lap + (this.mode === 'drift' ? 0 : 1)),
-      lapTotal: this.mode === 'drift' || this.mode === 'manual' ? 0 : LAP_LOMBA,
+      lap: Math.min(lapTotal, this.lap + (this.mode === 'drift' ? 0 : 1)),
+      lapTotal: this.mode === 'drift' || this.mode === 'manual' ? 0 : lapTotal,
       cp: this.cp + 1,
       cpTotal: this.gerbang.length,
       waktuLap: this.waktuLap,
