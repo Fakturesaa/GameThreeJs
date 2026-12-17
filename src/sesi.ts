@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { pasangStik } from './stik.ts'
+import { NAMA_KAMERA } from './jenis.ts'
 import type { KontrolMobil } from './mobil.ts'
 import type { ModeSesi } from './jenis.ts'
 import type { Peta } from './world.ts'
@@ -66,6 +67,7 @@ export function pasangSesi(opsi: {
         <button id="grafik-jeda" class="menu-settings">PENGATURAN GRAFIK</button>
         <button id="lobi-sesi" class="menu-settings">KEMBALI KE LOBI</button>
         <p class="petunjuk-sesi">WASD / panah · kemudi & gas · Spasi · rem tangan<br>Q / E · gigi manual · V · kamera · R · reset<br>Esc · jeda · F1 · bantuan</p>
+        <p class="tips-kamera">360° &amp; Pengemudi · Geser layar atau gunakan analog kanan untuk melihat sekitar. Ketuk dua kali atau tekan R3 untuk kembali ke tengah.</p>
         <p class="panduan-stik">Analog kiri · kemudi &nbsp; R2 · gas &nbsp; L2 · rem / mundur<br>✕ · rem tangan &nbsp; □ · kamera &nbsp; △ · reset<br>L1 / R1 · turun / naik gigi &nbsp; Options · jeda<br>↑ ↓ · pilih &nbsp; ✕ · konfirmasi &nbsp; ○ · kembali</p>
       </div>
     </section>
@@ -319,7 +321,7 @@ export function pasangSesi(opsi: {
       teks('mode-teks', NAMA[mode])
       teks('gigi-sesi', mobil.drift.namaGigi)
       teks('rpm-sesi', Math.round(mobil.drift.rpm) + ' RPM')
-      teks('kamera-sesi', mobil.drift.transmisi.toUpperCase() + ' · ' + mobil.drift.kamera.toUpperCase())
+      teks('kamera-sesi', mobil.drift.transmisi.toUpperCase() + ' · ' + NAMA_KAMERA[mobil.drift.kamera].toUpperCase())
       el('isi-rpm').style.width = Math.min(100, mobil.drift.rpm / 76) + '%'
       el('panel-rpm').classList.toggle('redline', mobil.drift.rpm > 6900)
       teks('judul-minimap', opsi.peta() === 'teluk' ? 'TELUK SELATAN' : 'ARENA DRIFT')

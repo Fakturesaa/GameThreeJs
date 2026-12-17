@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { ModeKamera, SpekGarasi } from './jenis.ts'
+import { MODE_KAMERA, NAMA_KAMERA, type ModeKamera, type SpekGarasi } from './jenis.ts'
 
 const KUNCI = 'drift-arena-garasi'
 
@@ -18,15 +18,17 @@ const CAT = ['#ffb42e', '#e23b3b', '#1f6feb', '#f4f4f4', '#111111', '#7d5cff', '
 
 export function muatSpek(): SpekGarasi {
   try {
-    const mentah = JSON.parse(localStorage.getItem(KUNCI) ?? 'null') as Partial<SpekGarasi> | null
+    const mentah = JSON.parse(localStorage.getItem(KUNCI) ?? 'null') as
+      (Partial<Omit<SpekGarasi, 'kamera'>> & { kamera?: ModeKamera | 'bumper' }) | null
     if (!mentah) return { ...SPEK_AWAL }
+    const kamera = mentah.kamera === 'bumper' ? 'interior' : mentah.kamera
     return {
       nama: typeof mentah.nama === 'string' ? mentah.nama.slice(0, 16) : SPEK_AWAL.nama,
       cat: /^#[0-9a-f]{6}$/i.test(mentah.cat ?? '') ? mentah.cat! : SPEK_AWAL.cat,
       mesin: ['standar', 'sport', 'turbo'].includes(mentah.mesin ?? '') ? mentah.mesin! : SPEK_AWAL.mesin,
       transmisi: mentah.transmisi === 'manual' ? 'manual' : 'auto',
       ban: ['jalan', 'semi', 'drift'].includes(mentah.ban ?? '') ? mentah.ban! : SPEK_AWAL.ban,
-      kamera: ['kejar', 'kap', 'bumper', 'orbit'].includes(mentah.kamera ?? '') ? mentah.kamera! : 'kejar',
+      kamera: kamera && MODE_KAMERA.includes(kamera) ? kamera : SPEK_AWAL.kamera,
       sayap: Number.isFinite(mentah.sayap) ? THREE.MathUtils.clamp(mentah.sayap!, 0, 1) : SPEK_AWAL.sayap,
       tinggi: Number.isFinite(mentah.tinggi) ? THREE.MathUtils.clamp(mentah.tinggi!, 0, 1) : SPEK_AWAL.tinggi,
     }
@@ -48,7 +50,7 @@ export function catBodi(akar: THREE.Object3D, warna: string): THREE.MeshStandard
     const daftar = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const bahan of daftar) {
       if (!(bahan instanceof THREE.MeshStandardMaterial)) continue
-      if (/tire|glass|light|lamp|brake|chrome/i.test(bahan.name)) continue
+      if (/tire|glass|window|salon|light|lamp|brake|chrome/i.test(bahan.name)) continue
       if (bahan.transparent && bahan.opacity < 0.85) continue
       if (bahan.metalness > 0.82 && bahan.roughness < 0.28) continue
       hasil.push(bahan)
@@ -99,10 +101,7 @@ export function pasangGarasi(
       <label>Tinggi kaki-kaki<input id="garasi-tinggi" type="range" min="0" max="1" step="0.05" /></label>
       <label>Kamera awal
         <select id="garasi-kamera">
-          <option value="kejar">Kejar</option>
-          <option value="kap">Kap mesin</option>
-          <option value="bumper">Bempar</option>
-          <option value="orbit">Orbit</option>
+          ${MODE_KAMERA.map(mode => `<option value="${mode}">${NAMA_KAMERA[mode]}</option>`).join('')}
         </select>
       </label>
       <div class="garasi-aksi">

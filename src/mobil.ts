@@ -8,7 +8,8 @@ import { AsapBan, JejakBan } from './efek.ts'
 import { siapkanRoda, type RigRoda } from './roda.ts'
 import { catBodi, SPEK_AWAL } from './garasi.ts'
 import { langkahGigi, SuaraMesin, type KotakGigi } from './mesin.ts'
-import type { CuplikanMobil, ModeKamera, SpekGarasi } from './jenis.ts'
+import { MODE_KAMERA, type CuplikanMobil, type ModeKamera, type SpekGarasi } from './jenis.ts'
+import { pasangKameraPemain } from './kamera.ts'
 
 export interface DataDrift {
   /** Sudut slip absolut dalam derajat. */
@@ -299,6 +300,10 @@ export async function setupMobil(
   const posisiKameraHalus = new THREE.Vector3()
   let kameraSiap = false
   let fovKamera = 58
+  const kameraPemain = pasangKameraPemain(
+    opsi.renderer?.domElement ?? document.querySelector<HTMLCanvasElement>('#game')!,
+    modelMobil, lebarMobil, () => gameplayAktif && !permainanDijeda ? spek.kamera : null,
+  )
 
   const arahMaju = new THREE.Vector3()
   const posisiPengungkapan = new THREE.Vector3(posX, tinggiMobil, posZ)
@@ -396,10 +401,9 @@ export async function setupMobil(
     kameraSiap = false
   }
 
-  const daftarKamera: ModeKamera[] = ['kejar', 'kap', 'bumper', 'orbit']
   function gantiKamera(): void {
-    const berikut = (daftarKamera.indexOf(spek.kamera) + 1) % daftarKamera.length
-    spek = { ...spek, kamera: daftarKamera[berikut] }
+    const berikut = (MODE_KAMERA.indexOf(spek.kamera) + 1) % MODE_KAMERA.length
+    spek = { ...spek, kamera: MODE_KAMERA[berikut] }
     dataDrift.kamera = spek.kamera
     kameraSiap = false
   }
@@ -690,10 +694,9 @@ export async function setupMobil(
       posZ + fz * 1.4,
     )
 
-    if (spek.kamera === 'kap' || spek.kamera === 'bumper') {
+    if (spek.kamera === 'kap') {
       const fmx = -Math.sin(rotasiY), fmz = -Math.cos(rotasiY)
-      const kap = spek.kamera === 'kap'
-      posisiKamera.set(posX + fmx * 1.5, tinggiJalan + (kap ? 1.3 : 0.65), posZ + fmz * 1.5)
+      posisiKamera.set(posX + fmx * 1.5, tinggiJalan + 1.3, posZ + fmz * 1.5)
       kameraTarget.set(posX + fmx * 25, tinggiJalan + 1, posZ + fmz * 25)
       kameraSiap = false
     } else if (spek.kamera === 'orbit') {
@@ -809,6 +812,7 @@ export async function setupMobil(
       const dt = Math.min(delta, 0.05)
       if (permainanDijeda) { suaraMesin.diam(); return }
       if (!gameplayAktif) {
+        kameraPemain(kamera, null, mobil.position, rotasiY, 0, dt, netral)
         mobil.position.set(posX, tinggiMobil, posZ)
         mobil.rotation.y = rotasiY
         posisiPengungkapan.copy(mobil.position)
@@ -1012,7 +1016,10 @@ export async function setupMobil(
       lapisan += (targetLapisan - lapisan) * (1 - Math.exp(-5.5 * dt))
       dataDrift.kegelapan = lapisan
 
-      perbaruiKamera(dt, kamera)
+      if (!kameraPemain(kamera, spek.kamera, mobil.position, rotasiY, kemudiRoda, dt, stik,
+        kecepatan, modeSinematik ? arahDemo : arahGerak)) {
+        perbaruiKamera(dt, kamera)
+      }
     },
   }
 }
