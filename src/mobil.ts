@@ -229,6 +229,7 @@ export async function setupMobil(
   let kemudiRoda = 0
   let sudutRodaDepan = 0
   let sudutRodaBelakang = 0
+  let intensitasAsap = 0
   let akumulasiAsapKiri = 0
   let akumulasiAsapKanan = 0
   let waktuAnimasi = 0
@@ -267,6 +268,11 @@ export async function setupMobil(
     return keluaran
   }
 
+  function resetAsap(): void {
+    intensitasAsap = akumulasiAsapKiri = akumulasiAsapKanan = 0
+    asap.bersihkan()
+  }
+
   function aturUlang(): void {
     backfire.reset()
     bukaanGas = 0
@@ -303,7 +309,7 @@ export async function setupMobil(
     mobil.position.set(posX, tinggiMobil, posZ)
     mobil.rotation.y = rotasiY
     sasis.rotation.set(0, 0, 0)
-    asap.bersihkan()
+    resetAsap()
     jejak.bersihkan()
     jejak.putus()
   }
@@ -317,7 +323,7 @@ export async function setupMobil(
     kecepatan = 0
     dataDrift.skor = 0
     dataDrift.kombinasi = 1
-    asap.bersihkan()
+    resetAsap()
     jejak.putus()
     kameraSiap = false
   }
@@ -350,7 +356,7 @@ export async function setupMobil(
       bukaanGas = 0
       backfire.reset()
       rig?.perbarui(0, 0, 0, 0)
-      asap.bersihkan(); jejak.bersihkan(); jejak.putus()
+      resetAsap(); jejak.bersihkan(); jejak.putus()
     }
     catBodi(modelMobil, spek.cat)
     sasis.position.y = tinggiSasisAwal
@@ -442,7 +448,7 @@ export async function setupMobil(
       lapisan = 1
       jedaGelap = 0.5
       kameraSiap = false
-      asap.bersihkan()
+      resetAsap()
       jejak.putus()
     }
     const uBaru = THREE.MathUtils.clamp(waktuDemo / DURASI_DEMO, 0, 1)
@@ -748,6 +754,7 @@ export async function setupMobil(
       tinggiMobil = tinggiJalan = permukaan?.tinggi ?? lintasan.tinggi
       kecepatanManual = kecepatanTampil = kecepatan = lajuYaw = 0
       sudutDriftAktif = 0
+      resetAsap()
       dataDrift.kombinasi = 1
       mobil.position.set(posX, tinggiMobil, posZ)
       mobil.rotation.y = rotasiY
@@ -901,9 +908,20 @@ export async function setupMobil(
       suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin, potongBahanBakar, limiter)
       dataDrift.sinematik = modeSinematik
 
-      const bolehAsap = !rem && (modeSinematik || lajuNyata > 0.5)
-      const lajuAsap = bolehAsap && intensitasSlip > 0.08
-        ? 44 * intensitasSlip + (modeSinematik ? 10 : 6)
+      // Asap mengikuti slip nyata, terlepas dari kombinasi rem, gas dan kemudi.
+      if (modeSinematik) {
+        intensitasAsap = intensitasSlip
+      } else if (lajuNyata <= 0.5) {
+        intensitasAsap = 0
+      } else {
+        const faktorLaju = THREE.MathUtils.clamp(lajuNyata / 32, 0, 1)
+        const targetAsap = halus(0.5, 4.5, lajuNyata) * halus(0.08, 0.16, slipAbs) *
+          (0.65 * driftFactor + 0.35 * faktorLaju)
+        // Redam penurunan sesaat saat sudut slip melintasi nol ketika beralih A/D.
+        intensitasAsap = Math.max(targetAsap, intensitasAsap * Math.exp(-8 * dt))
+      }
+      const lajuAsap = intensitasAsap > 0.08
+        ? 44 * intensitasAsap + (modeSinematik ? 10 : 6)
         : 0
       akumulasiAsapKiri += lajuAsap * dt
       akumulasiAsapKanan += lajuAsap * dt * (0.92 + Math.sin(waktuAnimasi * 7.1) * 0.08)
