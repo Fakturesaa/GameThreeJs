@@ -49,24 +49,42 @@ export function pasangBackfire(model: THREE.Group, lebar: number) {
   api.visible = false
   model.add(api)
   let sisa = 0, jeda = 0, bebanLalu = 0, rpmLalu = 0, gigiLalu = 0
+  let jedaLimiter = 0, limiterLalu = false
   let durasi = .24, kuat = 1
   return {
     reset() {
       api.visible = false
-      sisa = jeda = bebanLalu = rpmLalu = gigiLalu = 0
+      sisa = jeda = bebanLalu = rpmLalu = gigiLalu = jedaLimiter = 0
+      limiterLalu = false
     },
-    update(dt: number, rpm: number, beban: number, gigi: number) {
+    update(dt: number, rpm: number, beban: number, gigi: number, limiter = false) {
       jeda = Math.max(0, jeda - dt)
       sisa = Math.max(0, sisa - dt)
       const naik = gigiLalu > 0 && gigi > gigiLalu && rpmLalu > 4200
-      const lepas = bebanLalu > .2 && beban <= .2 && rpmLalu > 3600
-      const meletup = jeda === 0 && (naik || lepas)
-      if (meletup) {
-        kuat = THREE.MathUtils.clamp(rpmLalu / 6500, .72, 1.12)
-        durasi = .22 + .06 * kuat
-        sisa = durasi
-        jeda = .42
+      const lepas = !limiterLalu && bebanLalu > .2 && beban <= .2 && rpmLalu > 3600
+      let meletup = false
+      if (limiter) {
+        // RPM limiter: api backfire muncul berkala selama W + Spasi ditahan.
+        jedaLimiter = Math.max(0, jedaLimiter - dt)
+        if (jeda === 0 && jedaLimiter === 0) {
+          meletup = true
+          kuat = THREE.MathUtils.clamp(rpm / 6400, .9, 1.35)
+          durasi = .16 + .05 * kuat
+          sisa = durasi
+          jeda = .10
+          jedaLimiter = .14 + Math.random() * .10
+        }
+      } else {
+        jedaLimiter = 0
+        if (jeda === 0 && (naik || lepas)) {
+          meletup = true
+          kuat = THREE.MathUtils.clamp(rpmLalu / 6500, .72, 1.12)
+          durasi = .22 + .06 * kuat
+          sisa = durasi
+          jeda = .42
+        }
       }
+      limiterLalu = limiter
       bebanLalu = beban
       rpmLalu = rpm
       gigiLalu = gigi
