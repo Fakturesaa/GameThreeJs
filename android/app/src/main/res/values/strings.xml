@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">game balapan liar</string>
+    <string name="title_activity_main">game balapan liar</string>
+    <string name="package_name">com.contoh.threeapk</string>
+    <string name="custom_url_scheme">com.contoh.threeapk</string>
+</resources>

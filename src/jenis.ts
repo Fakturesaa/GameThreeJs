@@ -3,6 +3,7 @@ export type ModeSesi = 'manual' | 'showcase' | 'time' | 'drift' | 'lawan' | 'due
 export type ModeKamera = 'kejar' | 'kap' | 'bumper' | 'orbit'
 
 export interface SpekGarasi {
+  mobil: import('./katalogMobil.ts').IdMobil
   nama: string
   cat: string
   mesin: 'standar' | 'sport' | 'turbo'
@@ -14,6 +15,7 @@ export interface SpekGarasi {
 }
 
 export interface CuplikanMobil {
+  mobil?: import('./katalogMobil.ts').IdMobil
   x: number
   y: number
   z: number

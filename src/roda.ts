@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 /**
- * Model 180SX di car1.glb menaruh keempat roda di dalam satu mesh. Modul ini
+ * Model mobil menaruh keempat roda dalam mesh berdasarkan material. Modul ini
  * memotong mesh roda menjadi empat unit terpisah agar roda depan dapat
  * melakukan counter-steer dan roda belakang dapat berputar menghasilkan asap.
  * Tampilan roda (ban, velg, cakram, baut) tetap memakai material aslinya.
@@ -268,6 +268,7 @@ export function siapkanRoda(
     if (!b) continue
     const titik = posisiKontak[namaKelompok(kunci)]
     titik.set(b.getCenter(v).x, b.min.y, b.getCenter(new THREE.Vector3()).z)
+    if (kunci === 'kiriBelakang' || kunci === 'kananBelakang') pusatRoda[kunci].copy(b.getCenter(v))
   }
 
   const rodaDepan = [...kelompok.values()].filter((g) => g.depan)
