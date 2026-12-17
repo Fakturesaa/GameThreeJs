@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { batasiKeJalan, cariPermukaanJalan, posisiDiJalur, type Lintasan } from './lintasan.ts'
 import type { Tabrakan } from './tabrakan.ts'
+import { bacaStik, type InputStik } from './stik.ts'
 import { tingkatkanKualitasTekstur } from './world.ts'
 import { AsapBan, JejakBan } from './efek.ts'
 import { siapkanRoda, type RigRoda } from './roda.ts'
@@ -28,7 +29,7 @@ export interface DataDrift {
 }
 
 export interface KontrolMobil {
-  update: (delta: number, kamera: THREE.PerspectiveCamera) => void
+  update: (delta: number, kamera: THREE.PerspectiveCamera, stik?: InputStik) => void
   kecepatan: number
   posisi: THREE.Vector3
   drift: DataDrift
@@ -51,7 +52,6 @@ export interface KontrolMobil {
 }
 
 export interface OpsiMobil {
-  saatReset?: () => void
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
   tabrakan?: Tabrakan
@@ -501,7 +501,8 @@ export async function setupMobil(
     tinggiMobil = tinggiJalan
   }
 
-  function posisiManual(delta: number): void {
+  const netral = bacaStik()
+  function posisiManual(delta: number, stik: InputStik): void {
     // Hanya permukaan kerikil, bukan kerb, runoff yang dicat, atau jalur pit.
     let gravel = 0
     if (lintasan.gravel) {
@@ -510,12 +511,12 @@ export async function setupMobil(
         if (cariPermukaanJalan(lintasan.gravel, p.x, p.z, 0)) gravel += .25
       }
     }
-    const maju = tekanSembarang('w', 'arrowup')
-    const mundur = tekanSembarang('s', 'arrowdown')
+    const maju = tekanSembarang('w', 'arrowup') ? 1 : stik.gas
+    const mundur = tekanSembarang('s', 'arrowdown') ? 1 : stik.rem
     const kiri = tekanSembarang('a', 'arrowleft')
     const kanan = tekanSembarang('d', 'arrowright')
-    const rem = tekan(' ')
-    const gas = maju
+    const rem = tekan(' ') || stik.tangan
+    const gas = maju > 0
     const hasilGigi = langkahGigi(kotakGigi, delta, kecepatanManual, gas, spek.transmisi === 'manual', pindahNaik, pindahTurun,
       (spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160) / 3.6)
     pindahNaik = false
@@ -525,7 +526,7 @@ export async function setupMobil(
     dataDrift.namaGigi = hasilGigi.nama
     dataDrift.gas = gas
     suaraMesin.blipPindah(hasilGigi.indeks)
-    const inputTarget = kiri && !kanan ? 1 : kanan && !kiri ? -1 : 0
+    const inputTarget = kiri || kanan ? Number(kiri) - Number(kanan) : stik.belok
 
     inputBelok += (inputTarget - inputBelok) * (1 - Math.exp(-9 * delta))
 
@@ -534,10 +535,10 @@ export async function setupMobil(
       kecepatanManual = Math.max(0, kecepatanManual - 9.5 * delta)
     } else if (gas) {
       const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45)
-      kecepatanManual += (kecepatanManual < hasilGigi.batas ? akselerasi : -6) * (1 - .36 * gravel) * delta
+      kecepatanManual += (kecepatanManual < hasilGigi.batas ? akselerasi * maju : -6) * (1 - .36 * gravel) * delta
     } else if (mundur) {
-      if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * delta)
-      else kecepatanManual = Math.max(kecepatanManual - 6.5 * delta, -9)
+      if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * mundur * delta)
+      else kecepatanManual = Math.max(kecepatanManual - 6.5 * mundur * delta, -9)
     } else {
       kecepatanManual = Math.abs(kecepatanManual) < 0.2
         ? 0
@@ -798,7 +799,7 @@ export async function setupMobil(
     grup: mobil,
     setVolume(volume): void { suaraMesin.volume = THREE.MathUtils.clamp(volume, 0, 1) },
 
-    update(delta: number, kamera: THREE.PerspectiveCamera): void {
+    update(delta: number, kamera: THREE.PerspectiveCamera, stik = netral): void {
       const dt = Math.min(delta, 0.05)
       if (permainanDijeda) { suaraMesin.diam(); return }
       if (!gameplayAktif) {
@@ -818,11 +819,19 @@ export async function setupMobil(
         return
       }
       waktuAnimasi += dt
+      if (modeSinematik && (stik.belok || stik.gas || stik.rem || stik.tangan)) akhiriSinematik()
+      if (stik.ditekan(2)) gantiKamera()
+      if (stik.ditekan(3)) {
+        if (modeSinematik) mulaiSinematik()
+        else if (!penanganReset?.()) aturUlang()
+      }
+      if (stik.ditekan(4)) pindahTurun = true
+      if (stik.ditekan(5)) pindahNaik = true
 
       if (modeSinematik) {
         posisiDariDemo(dt)
       } else {
-        posisiManual(dt)
+        posisiManual(dt, stik)
       }
 
       // Arah maju mobil (dipakai efek dan kamera).
@@ -836,9 +845,10 @@ export async function setupMobil(
       const slip = sudutDriftAktif
       const kecepatanAbs = Math.abs(kecepatanTampil)
       const driftFactor = THREE.MathUtils.clamp(Math.abs(slip) / 0.84, 0, 1)
-      const rem = tekan(' ')
-      const gas = tekanSembarang('w', 'arrowup')
-      const ngerem = rem || (tekanSembarang('s', 'arrowdown') && kecepatanManual > 0.3)
+      const rem = tekan(' ') || stik.tangan
+      const gas = tekanSembarang('w', 'arrowup') || stik.gas > 0
+      const pedalRem = tekanSembarang('s', 'arrowdown') || stik.rem > 0
+      const ngerem = rem || (pedalRem && kecepatanManual > 0.3)
       const targetGulir = THREE.MathUtils.clamp(slip * 0.108, -0.098, 0.098)
       const targetAngguk = THREE.MathUtils.clamp(
         (ngerem ? 0.022 : 0) - (gas ? 0.016 : 0) - (modeSinematik ? 0.006 : 0),
@@ -978,7 +988,7 @@ export async function setupMobil(
       jejak.perbarui(dt)
 
       // Lampu rem.
-      const sedangRem = tekan(' ') || (tekanSembarang('s', 'arrowdown') && kecepatanManual > -0.1)
+      const sedangRem = rem || (pedalRem && kecepatanManual > -0.1)
       intensitasRem += ((sedangRem ? 3.2 : 0.15) - intensitasRem) * dt * 6
       for (const m of lampuRem) m.emissiveIntensity = intensitasRem
 

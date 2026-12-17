@@ -1,0 +1,101 @@
+// Browser menormalkan DualShock 4 dan DualSense ke pemetaan Gamepad standar.
+export function bacaStik(pad?: Gamepad, sebelumnya = 0) {
+  let tombol = 0
+  pad?.buttons.forEach((b, i) => { if (b.pressed) tombol |= 1 << i })
+  const baru = tombol & ~sebelumnya
+  const sumbu = pad?.axes[0] ?? 0
+  const pedal = (i: number) => Math.max(0, ((pad?.buttons[i]?.value ?? 0) - .04) / .96)
+  return {
+    tombol,
+    belok: -Math.sign(sumbu) * Math.max(0, (Math.abs(sumbu) - .14) / .86),
+    gas: pedal(7), rem: pedal(6),
+    tangan: !!(tombol & 1), // Silang
+    ditekan: (i: number) => !!(baru & (1 << i)),
+  }
+}
+
+export type InputStik = ReturnType<typeof bacaStik>
+
+function navigasi(panel: HTMLElement, input: InputStik) {
+  const tekan = input.ditekan
+  const opsi = [...panel.querySelectorAll<HTMLElement>('button,select,input[type=range],input[type=checkbox]')]
+    .filter(el => !el.matches(':disabled') && el.getClientRects().length)
+  if (!opsi.length) return
+  const indeks = opsi.findIndex(el => el === document.activeElement)
+  const aktif = opsi[Math.max(0, indeks)]
+  const arah = Number(tekan(15)) - Number(tekan(14))
+  if (tekan(0)) {
+    if (aktif instanceof HTMLButtonElement || aktif.matches('input[type=checkbox]')) aktif.click()
+    return
+  }
+  if (arah && aktif instanceof HTMLSelectElement) {
+    aktif.selectedIndex = Math.max(0, Math.min(aktif.length - 1, aktif.selectedIndex + arah))
+    aktif.dispatchEvent(new Event('change', { bubbles: true }))
+  } else if (arah && aktif instanceof HTMLInputElement && aktif.type === 'range') {
+    aktif.stepUp(arah)
+    aktif.dispatchEvent(new Event('input', { bubbles: true }))
+  } else {
+    const langkah = Number(tekan(13)) - Number(tekan(12)) || arah
+    if (langkah) opsi[(Math.max(0, indeks) + langkah + opsi.length) % opsi.length].focus()
+  }
+}
+
+export function pasangStik() {
+  const el = (id: string) => document.getElementById(id)!
+  const lobi = el('menu-awal')
+  const sesi = el('sesi') as HTMLSelectElement
+  const grafik = el('panel-grafik') as HTMLDialogElement
+  const panel = ['panel-garasi', 'hasil-sesi', 'lobi-room', 'menu-jeda'].map(el)
+  const netral = bacaStik()
+  let terakhir = 0
+  let tahanKonfirmasi = false
+  let indeks = -1
+  let menuLama: HTMLElement | undefined
+  return (): InputStik => {
+    let pad: Gamepad | undefined
+    try {
+      pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard') ?? undefined
+    } catch { return netral } // Gamepad API bisa dibatasi oleh iframe.
+    const berikut = pad?.index ?? -1
+    if (berikut !== indeks) {
+      document.body.classList.toggle('stik', !!pad)
+      if (!pad && document.body.classList.contains('bermain')) el('jeda-sesi').click()
+      terakhir = -1 // Tombol untuk menghubungkan stik jangan langsung memulai sesi.
+      indeks = berikut
+    }
+    if (!pad || document.hidden || !document.hasFocus()) { terakhir = -1; return netral }
+    const input = bacaStik(pad, terakhir)
+    const berubah = input.tombol & ~terakhir
+    terakhir = input.tombol
+    const tekan = input.ditekan
+    const menu = grafik.open ? grafik : panel.find(p => !p.hidden)
+    if (menu && menu !== menuLama) menu.querySelector<HTMLElement>('button:not([disabled]):not([hidden])')?.focus()
+    menuLama = menu
+    if (!input.tangan) tahanKonfirmasi = false
+    else if (menu || !lobi.classList.contains('tutup')) tahanKonfirmasi = true
+    if (tahanKonfirmasi) input.tangan = false
+    if (el('tutorial-overlay').style.display === 'block') {
+      if (tekan(1) || tekan(9)) el('tutorial-overlay').style.display = 'none'
+    } else if (menu) {
+      if (tekan(1) || tekan(9)) {
+        if (menu === grafik) grafik.close()
+        else if (menu.id === 'panel-garasi') el('garasi-tutup').click()
+        else if (menu.id === 'menu-jeda') el('lanjut-sesi').click()
+        else if (tekan(1)) el(menu.id === 'hasil-sesi' ? 'lobi-hasil' : 'keluar-room').click()
+      } else if (berubah) navigasi(menu, input)
+    } else if (!lobi.classList.contains('tutup')) {
+      if (tekan(14) || tekan(15)) {
+        lobi.querySelector<HTMLButtonElement>(tekan(14) ? '[data-peta=arena]' : '[data-peta=teluk]')?.click()
+      } else if (tekan(12) || tekan(13)) {
+        const opsi = [...sesi.options].filter(o => !o.hidden && !o.disabled)
+        const i = opsi.findIndex(o => o.selected)
+        sesi.value = opsi[(i + (tekan(12) ? -1 : 1) + opsi.length) % opsi.length].value
+        sesi.dispatchEvent(new Event('change'))
+      } else if (tekan(3)) el('buka-garasi').click()
+      else if (tekan(2)) el('buka-pengaturan').click()
+      else if (tekan(0) || tekan(9)) el('mulai-arena').click()
+    } else if (tekan(9)) el('jeda-sesi').click()
+    else return input
+    return netral
+  }
+}
