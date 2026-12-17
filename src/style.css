@@ -82,6 +82,15 @@ body:not(.bermain) #kontrol-sentuh { display:none; }
 #mulai-arena { width:100%; min-height:58px; justify-content:space-between; text-transform:uppercase; font:italic 800 19px var(--font-hud); letter-spacing:.05em; }
 .menu-footer { border-top:1px solid #ffffff38; padding-top:16px; font-size:13px; }
 .menu-hint { color:#d4d9e0; gap:8px; }
+.panduan-stik,body.stik .menu-hint,body.stik .petunjuk-sesi { display:none; }
+body.stik .panduan-stik {
+  display:block;
+  margin-top:12px;
+  font:600 13px/1.65 var(--font-hud);
+  color:#f5d69c;
+  text-shadow:0 1px 4px #000;
+}
+body.stik :is(button,select,input):focus { outline:2px solid var(--aksen); outline-offset:3px; }
 .menu-hint kbd { padding:4px 8px; border:1px solid #ffffff44; border-radius:4px; color:white; font:600 12px var(--font-hud); }
 .menu-hint kbd:not(:first-child) { margin-left:12px; }
 .menu-car { gap:18px; }
@@ -728,11 +737,11 @@ body.bermain #lapisan-hud {
 
 }
 
-/* Monitor FPS opsional: di tengah bawah agar tidak menimpa HUD drift. */
+/* Monitor FPS opsional: di tengah atas agar tidak menimpa HUD drift. */
 #fps-monitor {
-  top: auto !important;
+  top: 20px !important;
   right: auto !important;
-  bottom: 64px !important;
+  bottom: auto !important;
   left: 50% !important;
   transform: translateX(-50%);
   border-radius: 6px !important;
@@ -747,7 +756,7 @@ body.bermain #lapisan-hud {
 #hud-sesi { display:none; position:fixed; inset:0; z-index:8; pointer-events:none; font-family:var(--font-hud); }
 body.bermain #hud-sesi { display:block; }
 .panel-race { background:rgba(10,14,20,.83); border:1px solid var(--garis); border-radius:9px; padding:13px; backdrop-filter:blur(8px); }
-#panel-balap { position:absolute; left:22px; top:92px; width:225px; }
+#panel-balap { position:absolute; left:22px; top:20px; width:225px; }
 .race-top { display:flex; justify-content:space-between; font-size:11px; letter-spacing:.08em; }
 .race-top b { color:var(--aksen); }
 #timer-sesi { display:block; font-size:37px; font-variant-numeric:tabular-nums; line-height:1.4; }
@@ -756,7 +765,7 @@ body.bermain #hud-sesi { display:block; }
 #peringkat-sesi, #peringkat-hasil { list-style:none; padding:0; font-size:12px; }
 #peringkat-sesi li, #peringkat-hasil li { padding:5px 0; border-bottom:1px solid var(--garis); }
 .pemain { color:var(--aksen); font-weight:bold; }
-#panel-minimap { position:absolute; right:22px; top:155px; margin:0; width:180px; }
+#panel-minimap { position:absolute; right:22px; top:74px; margin:0; width:180px; }
 #minimap { width:100%; display:block; border:1px solid var(--garis); border-radius:16px; }
 #panel-minimap figcaption { font-size:9px; letter-spacing:.14em; text-align:center; margin-top:6px; color:#ddd; }
 #panel-rpm { position:absolute; bottom:32px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:16px; min-width:210px; }
@@ -766,7 +775,7 @@ body.bermain #hud-sesi { display:block; }
 .meter-rpm { width:140px; height:6px; margin:5px 0; background:#ffffff20; border-radius:10px; overflow:hidden; }
 #isi-rpm { display:block; height:100%; background:linear-gradient(90deg,#9dffb0,#ffb42e); width:0; }
 .redline #isi-rpm { background:#ff5145; }
-#aksi-sesi { position:absolute; top:102px; right:22px; display:flex; gap:8px; pointer-events:auto; }
+#aksi-sesi { position:absolute; top:20px; right:22px; display:flex; gap:8px; pointer-events:auto; }
 #aksi-sesi button { border:1px solid var(--garis); background:#111925dd; color:white; border-radius:5px; padding:10px; cursor:pointer; font:600 10px var(--font-hud); }
 #pesan-sesi { position:absolute; top:35%; left:50%; transform:translateX(-50%); text-align:center; font-size:clamp(30px,7vw,94px); font-weight:900; color:var(--aksen); text-shadow:0 3px 24px #000; }
 .overlay-sesi, #panel-garasi { position:fixed; inset:0; z-index:45; display:grid; place-items:center; padding:24px; overflow:auto; background:#060a11c9; backdrop-filter:blur(10px); }
@@ -789,23 +798,76 @@ body.bermain #hud-sesi { display:block; }
 body.sesi-jeda #kontrol-sentuh { display:none; }
 
 button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--aksen); outline-offset:3px; }
-@media(max-width:780px) {
-  #panel-balap { left:12px; top:82px; width:180px; padding:10px; }
-  #timer-sesi { font-size:28px; }
-  #panel-minimap { right:12px; top:152px; width:125px; }
-  #panel-rpm { bottom:22px; min-width:180px; padding:8px; }
-  #aksi-sesi { right:12px; top:110px; }
+
+/* Informasi utama di kiri, kontrol dan peta di kanan. */
+body:is([data-mode=time],[data-mode=lawan],[data-mode=daring],[data-mode=drift]) :is(#hud-atas,#skor-panel),
+body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { display:none; }
+#skor-panel {
+  top:80px; left:22px; right:auto; text-align:left;
+  background:#0a0e14d4; border:0; border-left:3px solid var(--aksen); border-radius:3px 9px 9px 3px;
+}
+#skor-panel.kombo { border-left-color:var(--aksen-panas); }
+.baris-skor { justify-content:flex-start; }
+#panel-balap { border-left:3px solid var(--aksen); }
+#peringkat-sesi:empty { display:none; }
+#peringkat-sesi li { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#aksi-sesi button { min-height:42px; padding-inline:14px; font-size:12px; border-radius:8px; }
+#aksi-sesi button:hover { color:var(--aksen); border-color:currentColor; }
+#speedometer-container { bottom:54px; right:32px; }
+#pesan-sesi { max-width:85vw; overflow-wrap:anywhere; }
+#menu-jeda .kartu-sesi { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#menu-jeda .kartu-sesi > * { grid-column:1/-1; margin:0; }
+#menu-jeda :is(#garasi-jeda,#grafik-jeda) { grid-column:auto; font-size:12px; padding:6px; }
+#menu-jeda #lanjut-sesi { margin-top:10px; min-height:52px; }
+#menu-jeda #lobi-sesi { color:var(--aksen); }
+.kartu-garasi { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.kartu-garasi label:first-of-type { grid-column:1/-1; }
+.kartu-garasi label,.kartu-garasi input { min-width:0; }
+.garasi-aksi button { flex:1; }
+@media(max-width:780px),(max-height:600px),(pointer:coarse) {
+  #hud-atas { display:none; }
+  #panel-balap,#skor-panel { left:12px; top:12px; width:min(44vw,180px); padding:9px; min-width:0; }
+  #timer-sesi { font-size:clamp(21px,6vw,28px); }
+  #panel-minimap { right:12px; top:64px; width:min(30vw,124px); }
+  #aksi-sesi { right:12px; top:12px; gap:5px; }
+  #aksi-sesi button { padding:6px; font-size:10px; }
+  #panel-rpm { bottom:14px; min-width:0; gap:6px; padding:8px; }
+  .meter-rpm { width:90px; }
+  #gigi-sesi { font-size:30px; width:20px; }
   #target-sesi { font-size:10px; }
-  .kartu-garasi { padding:20px; }
+  #speedometer-container { bottom:14px; right:12px; width:108px; height:52px; background:#0a0e14da; border-radius:9px; }
+  .speedometer-bg,.speedometer-face { display:none; }
+  #speedometer-reading { bottom:0; line-height:52px; font-size:27px; }
+  #speedometer-reading small { font-size:13px; }
+  #sudut-panel { min-width:0; width:112px; }
+  #status-sudut { display:none; }
+  .overlay-sesi,#panel-garasi { padding:12px; }
+  .kartu-garasi,.kartu-sesi { padding:18px; }
 }
 @media(pointer:coarse) {
-  #panel-rpm { bottom:105px; }
-  #panel-minimap { width:115px; }
+  #panel-rpm,#telemetri,#speedometer-container { bottom:calc(102px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:510px) {
+  #kontrol-sentuh .grup { gap:1vw; }
+  #kontrol-sentuh .grup-kiri { left:2vw; }
+  #kontrol-sentuh .grup-kanan { right:2vw; }
+  #kontrol-sentuh button,#kontrol-sentuh button.utama { width:14vw; height:14vw; font-size:14px; padding:0; }
+  #panel-rpm { left:12px; transform:none; }
+  #telemetri { bottom:86px; }
+  #fps-monitor { top:230px !important; left:12px !important; transform:none; }
+  #pesan-sesi { top:44%; }
+}
+@media(pointer:coarse) and (max-width:510px) {
+  #telemetri { bottom:calc(180px + env(safe-area-inset-bottom)); }
 }
 @media(max-height:600px) {
-  #panel-minimap { width:105px; top:140px; }
-  #panel-balap { top:75px; }
-  #peringkat-sesi { margin:3px 0; }
-  #peringkat-sesi li { padding:2px 0; }
+  #panel-minimap { width:min(26vh,105px); }
+  #target-sesi,#kamera-sesi,#panel-minimap figcaption,.meter-sudut { display:none; }
+  #peringkat-sesi { margin:3px 0; font-size:10px; }
+  #peringkat-sesi li { padding:1px 0; }
+  #sudut-angka { font-size:22px; }
   .overlay-sesi,#panel-garasi { align-items:start; }
+}
+@media(pointer:coarse) and (orientation:landscape) and (min-width:640px) {
+  #panel-rpm { bottom:calc(22px + env(safe-area-inset-bottom)); }
 }

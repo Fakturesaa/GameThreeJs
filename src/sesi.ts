@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { pasangStik } from './stik.ts'
 import type { KontrolMobil } from './mobil.ts'
 import type { ModeSesi } from './jenis.ts'
 import type { Peta } from './world.ts'
@@ -63,7 +64,8 @@ export function pasangSesi(opsi: {
         <button id="garasi-jeda" class="menu-settings">GARASI</button>
         <button id="grafik-jeda" class="menu-settings">PENGATURAN GRAFIK</button>
         <button id="lobi-sesi" class="menu-settings">KEMBALI KE LOBI</button>
-        <p class="petunjuk-sesi">WASD / panah: mengemudi · Space: rem tangan<br>Q / E: gigi manual · V: kamera · R: kembali ke checkpoint<br>Esc: jeda · F1: bantuan</p>
+        <p class="petunjuk-sesi">WASD / panah · kemudi & gas · Spasi · rem tangan<br>Q / E · gigi manual · V · kamera · R · reset<br>Esc · jeda · F1 · bantuan</p>
+        <p class="panduan-stik">Analog kiri · kemudi &nbsp; R2 · gas &nbsp; L2 · rem / mundur<br>✕ · rem tangan &nbsp; □ · kamera &nbsp; △ · reset<br>L1 / R1 · turun / naik gigi &nbsp; Options · jeda<br>↑ ↓ · pilih &nbsp; ✕ · konfirmasi &nbsp; ○ · kembali</p>
       </div>
     </section>
     <section id="hasil-sesi" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Hasil sesi" hidden>
@@ -99,6 +101,7 @@ export function pasangSesi(opsi: {
   audio.append(volume)
   el('panel-grafik').append(audio)
   garasi.terapkanTampilan(document.querySelector<HTMLElement>('.menu-car')!)
+  const perbaruiStik = pasangStik()
   let mode: ModeSesi = 'manual'
   let aktif = false, jeda = false, sibuk = false, menunggu = false
   let status: StatusBalapan | null = null
@@ -269,6 +272,7 @@ export function pasangSesi(opsi: {
   }
   return {
     update(dt: number): void {
+      const stik = perbaruiStik()
       const langkahNyata = Math.max(0, (performance.now() - jamNyata) / 1000)
       jamNyata = performance.now()
       if (!aktif) { mobil.update(dt, kamera); return }
@@ -276,7 +280,7 @@ export function pasangSesi(opsi: {
       const beku = menunggu || selesaiLama || (jeda && mode !== 'daring')
       const hitung = (status?.hitung ?? 0) > 0
       mobil.setJeda(beku || hitung || jeda)
-      mobil.update(dt, kamera)
+      mobil.update(dt, kamera, stik)
       const p = mobil.snapshot()
       const peserta = mode === 'lawan' ? armada.perbarui(dt, jalur, gerbang, p, beku || hitung) : mode === 'daring' ? daring.peserta() : []
       if (mode === 'lawan' && !beku && !hitung) armada.dorongPemain(p, mobil.dorong)
