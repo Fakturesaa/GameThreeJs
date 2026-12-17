@@ -27,7 +27,7 @@ export function siapkanVisual(modelMobil: THREE.Group, id: IdMobil) {
       }
     }
   })
-  if (id === 'venturi') {
+  if (id === 'venturi' && !modelMobil.getObjectByName('Kabin_Pengemudi')) {
     // Aset eksterior tidak memiliki dasbor atau setir di dalam kaca.
     const kabin = new THREE.Group()
     kabin.name = 'Kabin_Pengemudi'

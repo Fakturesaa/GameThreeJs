@@ -67,7 +67,7 @@ export function pasangKameraPemain(
   }
   function geser(dx: number, dy: number) {
     arah += dx
-    if (mode === 'interior') arah = clamp(arah, -1.48, 1.48)
+    if (mode === 'interior') arah = clamp(arah, -2.1, 2.1)
     elevasi = clamp(elevasi + dy, mode === 'interior' ? -.45 : -.21, mode === 'interior' ? .32 : 1.05)
   }
   function bisaGeser() {
