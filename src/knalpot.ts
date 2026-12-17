@@ -3,12 +3,16 @@ import * as THREE from 'three'
 export function pasangBackfire(model: THREE.Group, lebar: number) {
   const peredam = model.getObjectByName('Banka001_Black004_0')
   const api = new THREE.Group()
-  if (peredam) {
-    const kotak = new THREE.Box3().setFromObject(peredam)
-    kotak.getCenter(api.position)
-    api.position.z = kotak.max.z
-    model.worldToLocal(api.position)
+  model.updateWorldMatrix(true, true)
+  // Venturi menggabungkan detail knalpot ke bodi. Pakai tepi bawah bempar belakang.
+  const kotak = new THREE.Box3().setFromObject(peredam ?? model)
+  kotak.getCenter(api.position)
+  if (!peredam) {
+    api.position.x -= lebar * .27
+    api.position.y = kotak.min.y + lebar * .15
   }
+  api.position.z = kotak.max.z
+  model.worldToLocal(api.position)
   // Model GLB menghadap +Z sebelum diputar ke arah depan game (-Z).
   api.rotation.x = -Math.PI / 2
   const ukuran = lebar / model.scale.x
@@ -57,7 +61,7 @@ export function pasangBackfire(model: THREE.Group, lebar: number) {
       sisa = jeda = bebanLalu = rpmLalu = gigiLalu = jedaLimiter = 0
       limiterLalu = false
     },
-    update(dt: number, rpm: number, beban: number, gigi: number, limiter = false) {
+    update(dt: number, rpm: number, beban: number, gigi: number, limiter = false, potongBahanBakar = false) {
       jeda = Math.max(0, jeda - dt)
       sisa = Math.max(0, sisa - dt)
       const naik = gigiLalu > 0 && gigi > gigiLalu && rpmLalu > 4200
@@ -66,17 +70,18 @@ export function pasangBackfire(model: THREE.Group, lebar: number) {
       if (limiter) {
         // RPM limiter: api backfire muncul berkala selama W + Spasi ditahan.
         jedaLimiter = Math.max(0, jedaLimiter - dt)
-        if (jeda === 0 && jedaLimiter === 0) {
+        if (potongBahanBakar && jeda === 0 && jedaLimiter === 0) {
           meletup = true
           kuat = THREE.MathUtils.clamp(rpm / 6400, .9, 1.35)
           durasi = .16 + .05 * kuat
           sisa = durasi
           jeda = .10
-          jedaLimiter = .14 + Math.random() * .10
+          jedaLimiter = .30 + Math.random() * .16
         }
       } else {
         jedaLimiter = 0
-        if (jeda === 0 && (naik || lepas)) {
+        if (limiterLalu) sisa = 0
+        if (!limiterLalu && jeda === 0 && (naik || lepas)) {
           meletup = true
           kuat = THREE.MathUtils.clamp(rpmLalu / 6500, .72, 1.12)
           durasi = .22 + .06 * kuat
@@ -88,7 +93,7 @@ export function pasangBackfire(model: THREE.Group, lebar: number) {
       bebanLalu = beban
       rpmLalu = rpm
       gigiLalu = gigi
-      api.visible = !!peredam && sisa > 0
+      api.visible = sisa > 0
       if (api.visible) {
         const fase = 1 - sisa / durasi
         bahan.uniforms.fase.value = fase

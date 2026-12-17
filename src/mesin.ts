@@ -12,6 +12,7 @@ export interface KotakGigi {
   rpm: number
   /** Sisa waktu potong bahan bakar (detik) saat RPM limiter aktif. */
   potongLimiter?: number
+  pemulihanLimiter?: number
 }
 
 export interface HasilGigi {
@@ -42,10 +43,13 @@ export function langkahGigi(
   batasSpek: number,
   limiter = false,
 ): HasilGigi {
-  if (laju < -0.45 && !limiter) {
-    const rpm = Math.max(IDLE, rpmRoda(laju, 3.4))
-    kotak.rpm = rpm
-    return { rpm, torsi: 0, batas: 9, nama: 'R', indeks: kotak.indeks }
+  const mundur = laju < -0.45 && !limiter
+  if (mundur) {
+    const target = Math.max(IDLE, rpmRoda(laju, 3.4))
+    kotak.rpm = kotak.pemulihanLimiter ? target + (kotak.rpm - target) * Math.exp(-10 * dt) : target
+    kotak.pemulihanLimiter = Math.max(0, (kotak.pemulihanLimiter ?? 0) - dt)
+    kotak.potongLimiter = 0
+    return { rpm: kotak.rpm, torsi: 0, batas: 9, nama: 'R', indeks: kotak.indeks }
   }
 
   if (manual && naik) kotak.indeks = Math.min(6, kotak.indeks + 1)
@@ -72,13 +76,18 @@ export function langkahGigi(
       const target = REDLINE - 620
       rpm = kotak.rpm + (target - kotak.rpm) * (1 - Math.exp(-24 * dt))
     } else {
-      const target = REDLINE - 40
-      rpm = kotak.rpm + (target - kotak.rpm) * (1 - Math.exp(-12 * dt))
-      if (rpm >= target - 220) potong = 0.075
+      rpm = Math.min(REDLINE, kotak.rpm + (REDLINE + 850 - kotak.rpm) * (1 - Math.exp(-5 * dt)))
+      if (rpm >= REDLINE) potong = 0.065
     }
     kotak.potongLimiter = potong
+    kotak.pemulihanLimiter = .6
   } else {
     kotak.potongLimiter = 0
+    if (kotak.pemulihanLimiter) {
+      const target = Math.abs(laju) < .35 ? (gas ? 4600 : IDLE) : rpm
+      rpm = target + (kotak.rpm - target) * Math.exp(-10 * dt)
+      kotak.pemulihanLimiter = Math.max(0, kotak.pemulihanLimiter - dt)
+    }
   }
 
   const puncak = Math.min(batasSpek, lajuPuncak(kotak.indeks) * 0.985)
@@ -103,6 +112,7 @@ export class SuaraMesin {
   private sampelLetup: AudioBuffer | null = null
   private kanalLetup: GainNode | null = null
   private hidup = false
+  private limiterDitahan = false
   volume = 0.5
 
   mulai(): void {
@@ -192,13 +202,12 @@ export class SuaraMesin {
     void ctx.resume()
   }
 
-  perbarui(rpm: number, beban: number, kabin: boolean, limiter = false): void {
+  perbarui(rpm: number, beban: number, kabin: boolean, limiter = false, kombinasiDitahan = false): void {
     if (!this.ctx || !this.utama || !this.harmoni || !this.saringan || !this.gain || !this.desis) return
     const sekarang = this.ctx.currentTime
+    if (this.limiterDitahan && !kombinasiDitahan) this.kanalLetup?.gain.setTargetAtTime(0, sekarang, .012)
+    this.limiterDitahan = kombinasiDitahan
     const putaran = Math.min(rpm / REDLINE, 1)
-    // Saat limiter aktif, suplai bahan bakar terputus-putus (~12.5 Hz) sehingga
-    // suara mesin berdenyut seperti mesin drift yang mentok di redline.
-    const denyutLimiter = limiter ? 0.5 + 0.5 * Math.sin(sekarang * Math.PI * 2 * 12.5) : 1
     this.resonansi?.frequency.setTargetAtTime(150 + putaran * 235, sekarang, .08)
     this.resonansi?.gain.setTargetAtTime(2.5 + beban * 4, sekarang, .07)
     this.intake?.frequency.setTargetAtTime((520 + putaran * 1470 + beban * 340) * (kabin ? .7 : 1), sekarang, .07)
@@ -208,17 +217,17 @@ export class SuaraMesin {
     this.harmoni.frequency.setTargetAtTime(frekuensi * 0.5, sekarang, 0.05)
     const bukaanSaringan = (230 + rpm * .19 + beban * (620 + 1660 * putaran)) * (kabin ? .60 : 1)
     this.saringan.frequency.setTargetAtTime(
-      bukaanSaringan + (limiter ? 900 * denyutLimiter : 0),
+      bukaanSaringan * (limiter ? .55 : 1),
       sekarang,
       limiter ? .03 : .06,
     )
     const volume = (.065 + beban * .095 + putaran * .055) * (kabin ? .8 : 1)
     const targetGain = limiter
-      ? volume * (0.30 + 0.70 * denyutLimiter) * 1.35 * this.volume
+      ? volume * .28 * this.volume
       : volume * this.volume
     this.gain.gain.setTargetAtTime(targetGain, sekarang, limiter ? 0.018 : 0.04)
     this.desis.gain.setTargetAtTime(
-      (.005 + beban * putaran * .075) * this.volume * (kabin ? .42 : 1) * (limiter ? 0.5 + 0.5 * denyutLimiter : 1),
+      (.005 + beban * putaran * .075) * this.volume * (kabin ? .42 : 1) * (limiter ? .5 : 1),
       sekarang,
       limiter ? .04 : .08,
     )
@@ -254,6 +263,7 @@ export class SuaraMesin {
   }
 
   diam(): void {
+    this.limiterDitahan = false
     if (!this.gain || !this.ctx) return
     this.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05)
     this.kanalLetup?.gain.setTargetAtTime(0, this.ctx.currentTime, .012)

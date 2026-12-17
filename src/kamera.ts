@@ -14,6 +14,10 @@ export function pasangKameraPemain(
   let modelTerdikat: THREE.Group | null = null
   let lebarTerdikat = -1
   let setir: THREE.Object3D | null = null
+  let kabinVenturi: THREE.Object3D | null = null
+  const rotasiSetirAwal = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -.25)
+  const gerakSetir = new THREE.Quaternion()
+  const sumbuSetirKabin = new THREE.Vector3(0, 0, 1)
   const sumbuSetir = new THREE.Vector3(0, 1, .43).normalize()
   // Sasis sudah turun mengikuti titik kontak ban. Ukur dari poros setir
   // di ruang dunia agar tinggi kursi tetap relatif terhadap kabin.
@@ -22,13 +26,20 @@ export function pasangKameraPemain(
   let mode: ModeKamera | null = null
 
   function ikat(m: THREE.Group, l: number) {
+    for (const mesh of kaca) mesh.visible = true
+    if (kabinVenturi) kabinVenturi.visible = false
     modelTerdikat = m
     lebarTerdikat = l
-    setir = m.getObjectByName('9_low001_salon004_0') ?? null
-    if (setir) {
-      setir.getWorldPosition(mata)
-      mata.add(new THREE.Vector3(0, .166, .235).multiplyScalar(l))
+    kabinVenturi = m.getObjectByName('Kabin_Pengemudi') ?? null
+    setir = m.getObjectByName(kabinVenturi ? 'Setir_Pengemudi' : '9_low001_salon004_0') ?? null
+    if (kabinVenturi) {
+      kabinVenturi.getWorldPosition(mata)
       m.worldToLocal(mata)
+      kabinVenturi.visible = mode === 'interior'
+    } else if (setir) {
+      setir.getWorldPosition(mata)
+      m.worldToLocal(mata)
+      mata.add(new THREE.Vector3(0, .155, -.246).multiplyScalar(l / m.scale.x))
     } else {
       mata.set(.192, .654, .124).multiplyScalar(l)
       m.parent?.localToWorld(mata)
@@ -36,7 +47,7 @@ export function pasangKameraPemain(
     }
     kaca = []
     m.traverse(obj => {
-      if (obj instanceof THREE.Mesh && /^(LobSteklo|DverSteklo|BokSteko|ZadSteklo)/i.test(obj.name)) kaca.push(obj)
+      if (obj instanceof THREE.Mesh && /^(LobSteklo|DverSteklo|BokSteko|ZadSteklo|Venturi_Glass)/i.test(obj.name)) kaca.push(obj)
     })
     for (const mesh of kaca) mesh.visible = mode !== 'interior'
   }
@@ -95,13 +106,18 @@ export function pasangKameraPemain(
   ) {
     const sumber = ambilModel()
     if (sumber.model !== modelTerdikat || sumber.lebar !== lebarTerdikat) ikat(sumber.model, sumber.lebar)
-    if (setir) setir.quaternion.setFromAxisAngle(sumbuSetir, kemudi * 5.4)
+    if (setir) {
+      if (kabinVenturi) {
+        setir.quaternion.copy(rotasiSetirAwal).multiply(gerakSetir.setFromAxisAngle(sumbuSetirKabin, kemudi * 5.4))
+      } else setir.quaternion.setFromAxisAngle(sumbuSetir, kemudi * 5.4)
+    }
     if (mode !== pilihan) {
       const kabin = pilihan === 'interior'
       document.body.classList.toggle('kamera-kabin', kabin)
       for (const mesh of kaca) mesh.visible = !kabin
+      if (kabinVenturi) kabinVenturi.visible = kabin
       kamera.near = kabin ? .035 : .5
-      kamera.fov = kabin ? 63 : 58
+      kamera.fov = kabin ? 66 : 58
       kamera.updateProjectionMatrix()
       mode = pilihan
       pusatkan()
@@ -133,7 +149,7 @@ export function pasangKameraPemain(
       kamera.position.x += Math.cos(rotasi) * sisi - Math.sin(rotasi) * maju
       kamera.position.z -= Math.sin(rotasi) * sisi + Math.cos(rotasi) * maju
       const lihatBelokan = .064 * bebanSamping * Math.max(0, 1 - Math.abs(yaw))
-      kamera.rotation.set(pitch - .09 - .016 * bebanDepan, rotasi - yaw + lihatBelokan,
+      kamera.rotation.set(pitch - .12 - .016 * bebanDepan, rotasi - yaw + lihatBelokan,
         -.012 * bebanSamping, 'YXZ')
     } else {
       zoom = damp(zoom, jarak, 10, dt)
