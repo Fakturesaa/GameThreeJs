@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { indukKerucut } from './kerucut.ts'
+import { buatHujan, CUACA, WAKTU, type Cuaca, type Waktu } from './atmosfer.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const BERKAS_LINTASAN = {
@@ -16,17 +17,21 @@ const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput|^M
 
 export interface Dunia {
   model: THREE.Group
-  perbaruiMatahari: (target: THREE.Vector3) => void
+  aturAtmosfer: (waktu: Waktu, cuaca: Cuaca) => void
+  perbarui: (target: THREE.Vector3, kamera: THREE.Camera, delta: number, resolusi: number) => void
 }
 
-function buatLangit(): THREE.Mesh {
+function buatLangit() {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
     uniforms: {
-      warnaAtas: { value: WARNA_LANGIT_ATAS },
-      warnaHorizon: { value: WARNA_KABUT },
+      warnaAtas: { value: WARNA_LANGIT_ATAS.clone() },
+      warnaHorizon: { value: WARNA_KABUT.clone() },
+      sinar: { value: new THREE.Color(0xffe8c8) },
+      cerah: { value: 1 },
+      malam: { value: false },
       warnaBawah: { value: new THREE.Color(0x8a7a5f) },
       arahMatahari: { value: ARAH_MATAHARI.clone() },
     },
@@ -43,6 +48,9 @@ function buatLangit(): THREE.Mesh {
       uniform vec3 warnaHorizon;
       uniform vec3 warnaBawah;
       uniform vec3 arahMatahari;
+      uniform vec3 sinar;
+      uniform float cerah;
+      uniform bool malam;
       varying vec3 vArah;
       void main() {
         vec3 arah = normalize(vArah);
@@ -52,8 +60,13 @@ function buatLangit(): THREE.Mesh {
 
         // Glow matahari hangat khas game balap seluler.
         float s = max(dot(arah, normalize(arahMatahari)), 0.0);
-        vec3 hangat = vec3(1.0, 0.78, 0.48);
-        warna += hangat * (pow(s, 160.0) * 0.9 + pow(s, 10.0) * 0.16);
+        float cakram = smoothstep(.99965, .99985, s);
+        warna += cerah * sinar * (cakram + pow(s, 160.) * (malam ? .12 : .9) + pow(s, 10.) * .16);
+        if (malam && arah.y > .05) {
+          vec3 sel = floor(arah * 380.);
+          float bintang = fract(sin(dot(sel, vec3(12.9898, 78.233, 45.164))) * 43758.55);
+          warna += vec3(smoothstep(.998, 1., bintang) * .6 * cerah * smoothstep(.05, .3, arah.y));
+        }
 
         gl_FragColor = vec4(warna, 1.0);
         #include <tonemapping_fragment>
@@ -73,8 +86,8 @@ export async function setupWorld(
   renderer: THREE.WebGLRenderer,
   manajer?: THREE.LoadingManager,
 ): Promise<Dunia> {
-  scene.background = WARNA_KABUT.clone()
-  scene.fog = new THREE.Fog(WARNA_KABUT, 300, 1700)
+  const latar = scene.background = WARNA_KABUT.clone()
+  const kabut = scene.fog = new THREE.Fog(WARNA_KABUT, 300, 1700)
 
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -117,13 +130,52 @@ export async function setupWorld(
   const kanan = new THREE.Vector3().crossVectors(kameraBayangan.up, ARAH_MATAHARI).normalize()
   const atas = new THREE.Vector3().crossVectors(ARAH_MATAHARI, kanan)
   const texel = (kameraBayangan.right - kameraBayangan.left) / matahari.shadow.mapSize.x
-  const perbaruiMatahari = (target: THREE.Vector3): void => {
+  const arah = ARAH_MATAHARI.clone()
+  let hujan: ReturnType<typeof buatHujan> | undefined
+  function aturAtmosfer(waktu: Waktu, cuaca: Cuaca) {
+    const jam = WAKTU[waktu]
+    const { awan, dekat, jauh } = CUACA[cuaca]
+    const malam = waktu === 'malam'
+    const u = langit.material.uniforms
+    const kelabu = new THREE.Color(malam ? 0x243049 : cuaca === 'hujan' ? 0x73859a : 0x9daab9)
+    u.warnaAtas.value.setHex(jam.atas).lerp(kelabu, awan).multiplyScalar(1 - .46 * awan)
+    u.warnaHorizon.value.setHex(jam.ufuk).lerp(kelabu, awan)
+    u.warnaBawah.value.copy(u.warnaHorizon.value).multiplyScalar(.35)
+    u.sinar.value.setHex(jam.sinar)
+    u.cerah.value = (1 - awan) ** 2
+    u.malam.value = malam
+    arah.fromArray(jam.arah).normalize()
+    kanan.crossVectors(kameraBayangan.up, arah).normalize()
+    atas.crossVectors(arah, kanan)
+    u.arahMatahari.value.copy(arah)
+    latar.copy(u.warnaHorizon.value)
+    kabut.color.copy(latar)
+    kabut.near = dekat
+    kabut.far = jauh
+    matahari.color.copy(u.sinar.value).lerp(new THREE.Color(0xc6dcff), awan)
+    matahari.intensity = jam.kuat * (1 - .78 * awan)
+    scene.environmentIntensity = jam.pantulan * (1 - .32 * awan)
+    cahayaLangit.intensity = malam ? .46 : .82 + .32 * awan
+    cahayaIsi.intensity = malam ? .23 : .38
+    if (cuaca === 'hujan' && !hujan) {
+      hujan = buatHujan()
+      scene.add(hujan)
+    }
+    if (hujan) hujan.visible = cuaca === 'hujan'
+  }
+  const perbarui: Dunia['perbarui'] = (target, kamera, delta, resolusi) => {
+    langit.position.copy(kamera.position)
+    if (hujan?.visible) {
+      hujan.geometry.setDrawRange(0, resolusi < 1 ? 1200 : resolusi > 1 ? 3600 : 2400)
+      const detik = hujan.material.uniforms.detik
+      detik.value = (detik.value + delta) % 16
+    }
     matahari.target.position.copy(target)
     for (const sumbu of [kanan, atas]) {
       const jarak = target.dot(sumbu)
       matahari.target.position.addScaledVector(sumbu, Math.round(jarak / texel) * texel - jarak)
     }
-    matahari.position.copy(matahari.target.position).addScaledVector(ARAH_MATAHARI, 180)
+    matahari.position.copy(matahari.target.position).addScaledVector(arah, 180)
     matahari.target.updateMatrixWorld()
   }
 
@@ -142,7 +194,7 @@ export async function setupWorld(
   tanah.receiveShadow = true
   scene.add(tanah)
 
-  return { model, perbaruiMatahari }
+  return { model, aturAtmosfer, perbarui }
 }
 
 export async function muatLintasan(

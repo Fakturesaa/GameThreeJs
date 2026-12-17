@@ -52,6 +52,7 @@ export interface KontrolMobil {
 }
 
 export interface OpsiMobil {
+  permukaan?: { basah: boolean }
   renderer?: THREE.WebGLRenderer
   manajer?: THREE.LoadingManager
   tabrakan?: Tabrakan
@@ -570,7 +571,8 @@ export async function setupMobil(
     else if (Math.abs(slipSekarang) > 0.14) {
       grip = gas ? 2.05 : 3.2
     }
-    grip *= 1 - .52 * gravel
+    const gripAspal = opsi.permukaan?.basah ? .83 : 1
+    grip *= gripAspal * (1 - gravel) + .48 * gravel
     grip *= (spek.ban === 'jalan' ? 1.3 : spek.ban === 'semi' ? 1.1 : 0.88) * (1 + spek.sayap * kecepatanAbs / 240)
     if (mundurAktif) grip = 9
     if (kecepatanAbs < 1.2) grip = 12

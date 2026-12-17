@@ -12,6 +12,7 @@ import { buatTabrakan } from './tabrakan.ts'
 import { FPSMonitor } from './optimasi.ts'
 import { susunJalur } from './jalur.ts'
 import { pasangSesi } from './sesi.ts'
+import type { Cuaca, Waktu } from './atmosfer.ts'
 
 const kanvas = document.querySelector<HTMLCanvasElement>('#game')
 const statusEl = document.querySelector<HTMLParagraphElement>('#status')
@@ -40,10 +41,11 @@ document.querySelector<HTMLButtonElement>('#buka-pengaturan')?.addEventListener(
 })
 
 let komposer: EffectComposer | null = null
+let faktorResolusi = 1
 
 function terapkanPixelRatio(): void {
-  const faktor = Number(resolusiGrafik?.value ?? 1)
-  const rasio = Math.min(window.devicePixelRatio * faktor, 2)
+  faktorResolusi = Number(resolusiGrafik?.value ?? 1)
+  const rasio = Math.min(window.devicePixelRatio * faktorResolusi, 2)
   renderer.setPixelRatio(rasio)
   komposer?.setPixelRatio(rasio)
 }
@@ -289,12 +291,23 @@ function siapkanPeta(model: THREE.Group) {
 
 async function mulai(): Promise<void> {
   const dunia = await setupWorld(scene, renderer, manajer)
+  const waktuLintasan = document.querySelector<HTMLSelectElement>('#waktu-lintasan')!
+  const cuaca = document.querySelector<HTMLSelectElement>('#cuaca')!
+  const permukaan = { basah: false }
+  function kondisiLintasan() {
+    dunia.aturAtmosfer(waktuLintasan.value as Waktu, cuaca.value as Cuaca)
+    // Di multiplayer cuaca bersifat lokal. Pertahankan grip yang sama untuk semua pemain.
+    permukaan.basah = cuaca.value === 'hujan' && sesi.value !== 'daring'
+  }
+  for (const opsi of [waktuLintasan, cuaca, sesi]) opsi.addEventListener('change', kondisiLintasan)
+  kondisiLintasan()
   renderer.shadowMap.enabled = bayanganGrafik?.checked ?? true
 
   const arena = siapkanPeta(dunia.model)
   let aktif = arena
   let teluk: Promise<typeof arena> | undefined
   const mobil = await setupMobil(scene, arena.lintasan, {
+    permukaan,
     renderer,
     manajer,
     tabrakan: arena.tabrakan,
@@ -364,7 +377,7 @@ async function mulai(): Promise<void> {
 
     pengendali.update(delta)
     aktif.tabrakan.perbarui(delta)
-    dunia.perbaruiMatahari(mobil.posisi)
+    dunia.perbarui(mobil.posisi, kamera, delta, faktorResolusi)
 
     const data = mobil.drift
     // Elemen teks hanya disentuh jika nilainya berubah agar layout stabil.

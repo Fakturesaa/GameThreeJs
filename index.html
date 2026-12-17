@@ -374,6 +374,27 @@
           <option value="showcase">Drift Showcase · Arena Drift</option>
         </select>
       </div>
+      <div class="kondisi-lintasan">
+        <label for="waktu-lintasan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+          Waktu <kbd>L1</kbd>
+          <select id="waktu-lintasan">
+            <option value="pagi">Pagi</option>
+            <option value="siang" selected>Siang</option>
+            <option value="sore">Sore</option>
+            <option value="malam">Malam</option>
+          </select>
+        </label>
+        <label for="cuaca">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 0 1 0-8 6 6 0 0 1 11.8-1A4.5 4.5 0 0 1 18 19Z"/></svg>
+          Cuaca <kbd>R1</kbd>
+          <select id="cuaca">
+            <option value="cerah">Cerah</option>
+            <option value="mendung">Mendung</option>
+            <option value="hujan">Hujan</option>
+          </select>
+        </label>
+      </div>
       <div id="status-peta" role="status"></div>
       <button id="mulai-arena" class="menu-start" disabled><span>Mulai balap</span><svg viewBox="0 0 28 20" aria-hidden="true"><path d="m3 2 8 8-8 8m11-16 8 8-8 8"/></svg></button>
       <div class="panduan-stik">← → Lintasan &nbsp; ↑ ↓ Mode &nbsp; ✕ Mulai<br>△ Garasi &nbsp; □ Pengaturan &nbsp; ○ Kembali</div>

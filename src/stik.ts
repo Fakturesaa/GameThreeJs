@@ -84,7 +84,11 @@ export function pasangStik() {
         else if (tekan(1)) el(menu.id === 'hasil-sesi' ? 'lobi-hasil' : 'keluar-room').click()
       } else if (berubah) navigasi(menu, input)
     } else if (!lobi.classList.contains('tutup')) {
-      if (tekan(14) || tekan(15)) {
+      if (tekan(4) || tekan(5)) {
+        const pilihan = el(tekan(4) ? 'waktu-lintasan' : 'cuaca') as HTMLSelectElement
+        pilihan.selectedIndex = (pilihan.selectedIndex + 1) % pilihan.length
+        pilihan.dispatchEvent(new Event('change'))
+      } else if (tekan(14) || tekan(15)) {
         lobi.querySelector<HTMLButtonElement>(tekan(14) ? '[data-peta=arena]' : '[data-peta=teluk]')?.click()
       } else if (tekan(12) || tekan(13)) {
         const opsi = [...sesi.options].filter(o => !o.hidden && !o.disabled)
