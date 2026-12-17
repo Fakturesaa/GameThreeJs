@@ -528,7 +528,7 @@ export async function setupMobil(
     const rem = tekan(' ') || stik.tangan
     const gas = maju > 0
     const hasilGigi = langkahGigi(kotakGigi, delta, kecepatanManual, gas, spek.transmisi === 'manual', pindahNaik, pindahTurun,
-      (spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160) / 3.6)
+      (spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160) / 3.6, rem && gas)
     pindahNaik = false
     pindahTurun = false
     dataDrift.rpm = hasilGigi.rpm
@@ -863,6 +863,8 @@ export async function setupMobil(
       const rem = tekan(' ') || stik.tangan
       const gas = tekanSembarang('w', 'arrowup') || stik.gas > 0
       const pedalRem = tekanSembarang('s', 'arrowdown') || stik.rem > 0
+      // Limiter/burnout aktif hanya saat W (gas) + Spasi (rem tangan) ditekan bersamaan.
+      const limiter = !modeSinematik && rem && gas
       const ngerem = rem || (pedalRem && kecepatanManual > 0.3)
       const targetGulir = THREE.MathUtils.clamp(slip * 0.108, -0.098, 0.098)
       const targetAngguk = THREE.MathUtils.clamp(
@@ -907,13 +909,17 @@ export async function setupMobil(
       const arahJalanX = -Math.sin(arahGerak)
       const arahJalanZ = -Math.cos(arahGerak)
 
+      // Kecepatan nyata (bukan kecepatan tampilan yang masih meluruh).
+      const lajuNyata = Math.abs(kecepatan)
       const intensitasSlip = modeSinematik
         ? driftFactor * THREE.MathUtils.clamp(kecepatanAbs / 9, 0, 1)
-        : THREE.MathUtils.clamp(
-            (rem ? 1.1 : 0) + Math.abs(slip) * 1.7 * THREE.MathUtils.clamp(kecepatanAbs / 8, 0, 1),
-            0,
-            1,
-          )
+        : limiter
+          ? 1
+          : THREE.MathUtils.clamp(
+              ((rem ? 1.1 : 0) + Math.abs(slip) * 1.7) * THREE.MathUtils.clamp(kecepatanAbs / 8, 0, 1),
+              0,
+              1,
+            )
 
       dataDrift.sedangDrift =
         kecepatanAbs > 4.5 && slipAbs > 0.16 && !modeSinematik
@@ -935,14 +941,16 @@ export async function setupMobil(
       }
       const bebanMesin = modeSinematik ? .78 : bukaanGas
       const diKabin = spek.kamera === 'interior'
-      if (backfire.update(dt, dataDrift.rpm, bebanMesin, dataDrift.namaGigi === 'R' ? 0 : dataDrift.gigi)) {
+      if (backfire.update(dt, dataDrift.rpm, bebanMesin, dataDrift.namaGigi === 'R' ? 0 : dataDrift.gigi, limiter)) {
         suaraMesin.letup(diKabin)
       }
-      suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin)
+      suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin, limiter)
       dataDrift.sinematik = modeSinematik
 
-      // Asap tebal dari kedua roda belakang.
-      const lajuAsap = intensitasSlip > 0.08
+      // Asap tebal dari kedua roda belakang: hanya saat mobil bergerak
+      // (ada slip/drift) atau saat burnout (W+Spasi) walau mobil diam.
+      const bolehAsap = modeSinematik || limiter || lajuNyata > 0.5
+      const lajuAsap = bolehAsap && intensitasSlip > 0.08
         ? 44 * intensitasSlip + (modeSinematik ? 10 : 6)
         : 0
       akumulasiAsapKiri += lajuAsap * dt

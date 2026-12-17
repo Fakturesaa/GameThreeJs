@@ -10,6 +10,8 @@ const RAD_KE_RPM = 60 / (Math.PI * 2)
 export interface KotakGigi {
   indeks: number
   rpm: number
+  /** Sisa waktu potong bahan bakar (detik) saat RPM limiter aktif. */
+  potongLimiter?: number
 }
 
 export interface HasilGigi {
@@ -38,8 +40,9 @@ export function langkahGigi(
   naik: boolean,
   turun: boolean,
   batasSpek: number,
+  limiter = false,
 ): HasilGigi {
-  if (laju < -0.45) {
+  if (laju < -0.45 && !limiter) {
     const rpm = Math.max(IDLE, rpmRoda(laju, 3.4))
     kotak.rpm = rpm
     return { rpm, torsi: 0, batas: 9, nama: 'R', indeks: kotak.indeks }
@@ -49,7 +52,7 @@ export function langkahGigi(
   if (manual && turun) kotak.indeks = Math.max(1, kotak.indeks - 1)
 
   let rpm = Math.max(IDLE, rpmRoda(laju, RASIO[kotak.indeks] ?? RASIO[1]))
-  if (!manual && gas && rpm > 7050 && kotak.indeks < 6) kotak.indeks += 1
+  if (!manual && gas && !limiter && rpm > 7050 && kotak.indeks < 6) kotak.indeks += 1
   if (!manual && rpm < 2300 && kotak.indeks > 1 && Math.abs(laju) > 3) kotak.indeks -= 1
 
   const rasio = RASIO[kotak.indeks] ?? RASIO[1]
@@ -59,6 +62,24 @@ export function langkahGigi(
     rpm = kotak.rpm + (target - kotak.rpm) * (1 - Math.exp(-6 * dt))
   }
   if (gas && rpm > REDLINE) rpm = REDLINE - 180
+
+  if (limiter) {
+    // RPM limiter: naik mulus ke redline, lalu potong bahan bakar sebentar
+    // (fuel cut) sehingga RPM memantul seperti mesin drift menyentuh limiter.
+    let potong = kotak.potongLimiter ?? 0
+    if (potong > 0) {
+      potong = Math.max(0, potong - dt)
+      const target = REDLINE - 620
+      rpm = kotak.rpm + (target - kotak.rpm) * (1 - Math.exp(-24 * dt))
+    } else {
+      const target = REDLINE - 40
+      rpm = kotak.rpm + (target - kotak.rpm) * (1 - Math.exp(-12 * dt))
+      if (rpm >= target - 220) potong = 0.075
+    }
+    kotak.potongLimiter = potong
+  } else {
+    kotak.potongLimiter = 0
+  }
 
   const puncak = Math.min(batasSpek, lajuPuncak(kotak.indeks) * 0.985)
   const x = Math.min(rpm / REDLINE, 1)
@@ -171,21 +192,36 @@ export class SuaraMesin {
     void ctx.resume()
   }
 
-  perbarui(rpm: number, beban: number, kabin: boolean): void {
+  perbarui(rpm: number, beban: number, kabin: boolean, limiter = false): void {
     if (!this.ctx || !this.utama || !this.harmoni || !this.saringan || !this.gain || !this.desis) return
     const sekarang = this.ctx.currentTime
     const putaran = Math.min(rpm / REDLINE, 1)
+    // Saat limiter aktif, suplai bahan bakar terputus-putus (~12.5 Hz) sehingga
+    // suara mesin berdenyut seperti mesin drift yang mentok di redline.
+    const denyutLimiter = limiter ? 0.5 + 0.5 * Math.sin(sekarang * Math.PI * 2 * 12.5) : 1
     this.resonansi?.frequency.setTargetAtTime(150 + putaran * 235, sekarang, .08)
     this.resonansi?.gain.setTargetAtTime(2.5 + beban * 4, sekarang, .07)
     this.intake?.frequency.setTargetAtTime((520 + putaran * 1470 + beban * 340) * (kabin ? .7 : 1), sekarang, .07)
     const idle = (1 - Math.min(1, (rpm - IDLE) / 700)) * .014 * Math.sin(sekarang * 21)
     const frekuensi = Math.max(IDLE, rpm) / 30 * (1 + idle)
-    this.utama.frequency.setTargetAtTime(frekuensi, sekarang, 0.04)
+    this.utama.frequency.setTargetAtTime(frekuensi, sekarang, limiter ? 0.025 : 0.04)
     this.harmoni.frequency.setTargetAtTime(frekuensi * 0.5, sekarang, 0.05)
-    this.saringan.frequency.setTargetAtTime((230 + rpm * .19 + beban * (620 + 1660 * putaran)) * (kabin ? .60 : 1), sekarang, .06)
+    const bukaanSaringan = (230 + rpm * .19 + beban * (620 + 1660 * putaran)) * (kabin ? .60 : 1)
+    this.saringan.frequency.setTargetAtTime(
+      bukaanSaringan + (limiter ? 900 * denyutLimiter : 0),
+      sekarang,
+      limiter ? .03 : .06,
+    )
     const volume = (.065 + beban * .095 + putaran * .055) * (kabin ? .8 : 1)
-    this.gain.gain.setTargetAtTime(volume * this.volume, sekarang, 0.04)
-    this.desis.gain.setTargetAtTime((.005 + beban * putaran * .075) * this.volume * (kabin ? .42 : 1), sekarang, .08)
+    const targetGain = limiter
+      ? volume * (0.30 + 0.70 * denyutLimiter) * 1.35 * this.volume
+      : volume * this.volume
+    this.gain.gain.setTargetAtTime(targetGain, sekarang, limiter ? 0.018 : 0.04)
+    this.desis.gain.setTargetAtTime(
+      (.005 + beban * putaran * .075) * this.volume * (kabin ? .42 : 1) * (limiter ? 0.5 + 0.5 * denyutLimiter : 1),
+      sekarang,
+      limiter ? .04 : .08,
+    )
   }
 
   letup(kabin: boolean): void {
