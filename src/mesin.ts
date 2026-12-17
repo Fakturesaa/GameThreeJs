@@ -99,6 +99,33 @@ export function langkahGigi(
   return { rpm, torsi, batas: Math.max(6, puncak), nama: String(kotak.indeks), indeks: kotak.indeks }
 }
 
+function buatSampelLetup(ctx: AudioContext, nadaDasar: number, jedaSusulan: number): AudioBuffer {
+  const sampel = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .26), ctx.sampleRate)
+  const data = sampel.getChannelData(0)
+  const pelunak = 1 - Math.exp(-2 * Math.PI * 1550 / ctx.sampleRate)
+  const redamanPipa = 1 - Math.exp(-2 * Math.PI * 420 / ctx.sampleRate)
+  let derau = 0
+  let derauRendah = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i / ctx.sampleRate
+    const acak = Math.random() * 2 - 1
+    derau += pelunak * (acak - derau)
+    derauRendah += redamanPipa * (derau - derauRendah)
+    const serang = 1 - Math.exp(-t * 520)
+    const fase = 2 * Math.PI * (nadaDasar * t + .72 * (1 - Math.exp(-52 * t)))
+    const dentum = .74 * Math.sin(fase) * Math.exp(-22 * t)
+      + .19 * Math.sin(2 * fase) * Math.exp(-38 * t)
+    const retak = (derau - derauRendah) * .85 * Math.exp(-95 * t)
+      + derauRendah * .65 * Math.exp(-35 * t)
+    const u = Math.max(0, t - jedaSusulan)
+    const susulan = jedaSusulan > 0
+      ? (1 - Math.exp(-600 * u)) * Math.exp(-52 * u) * (.22 * Math.sin(2 * Math.PI * nadaDasar * 1.35 * u) + .36 * derau)
+      : 0
+    data[i] = .9 * Math.tanh(serang * (dentum + retak) + susulan) * Math.min(1, (data.length - 1 - i) / (ctx.sampleRate * .008))
+  }
+  return sampel
+}
+
 export class SuaraMesin {
   private ctx: AudioContext | null = null
   private utama: OscillatorNode | null = null
@@ -109,7 +136,8 @@ export class SuaraMesin {
   private intake: BiquadFilterNode | null = null
   private resonansi: BiquadFilterNode | null = null
   private filterLetup: BiquadFilterNode | null = null
-  private sampelLetup: AudioBuffer | null = null
+  private sampelLetup: AudioBuffer[] = []
+  private indeksLetup = 0
   private kanalLetup: GainNode | null = null
   private hidup = false
   private limiterDitahan = false
@@ -133,20 +161,30 @@ export class SuaraMesin {
     const desis = ctx.createBufferSource()
     desis.buffer = penyangga
     desis.loop = true
-    // Pulsa pembakaran empat silinder, dua kali per putaran poros engkol.
-    const harmonik = new Float32Array(33)
-    for (let i = 1; i < harmonik.length; i++) {
-      harmonik[i] = Math.exp(-i / 16) * (1 + .28 * Math.cos(i * 1.7)) / Math.sqrt(i)
+    // Satu siklus empat langkah: delapan pulsa dengan jarak tidak seragam per bank.
+    // Bank yang lebih jauh terdengar lebih pelan pada keluaran knalpot gabungan.
+    const pulsaBank = [1, .58, 1, .58, .58, 1, .58, 1]
+    const real = new Float32Array(65)
+    const imag = new Float32Array(65)
+    for (let k = 1; k < real.length; k++) {
+      const redaman = Math.exp(-k / 28) / Math.sqrt(k)
+      for (const [i, amplitudo] of pulsaBank.entries()) {
+        const fase = 2 * Math.PI * k * i / pulsaBank.length
+        real[k] += amplitudo * redaman * Math.cos(fase)
+        imag[k] += amplitudo * redaman * Math.sin(fase)
+      }
     }
-    utama.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonik.length), harmonik))
-    harmoni.type = 'triangle'
+    utama.setPeriodicWave(ctx.createPeriodicWave(real, imag))
+    harmoni.type = 'sine'
+    utama.frequency.value = IDLE / 120
+    harmoni.frequency.value = IDLE / 15
     saringan.type = 'lowpass'
     saringan.frequency.value = 420
     gain.gain.value = 0.0001
     desisGain.gain.value = 0.0001
     utama.connect(saringan)
     const poros = ctx.createGain()
-    poros.gain.value = .42
+    poros.gain.value = .26
     harmoni.connect(poros).connect(saringan)
     const resonansi = ctx.createBiquadFilter()
     resonansi.type = 'peaking'
@@ -177,23 +215,9 @@ export class SuaraMesin {
     this.saringan = saringan
     this.gain = gain
     this.desis = desisGain
-    const sampel = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .27), ctx.sampleRate)
-    const pulsa = sampel.getChannelData(0)
-    let derau = 0
-    for (let i = 0; i < pulsa.length; i++) {
-      const t = i / ctx.sampleRate
-      derau += .36 * (Math.random() * 2 - 1 - derau)
-      const ekor = Math.max(0, t - .082)
-      const retak = Math.min(1, ekor * 800) * Math.exp(-ekor * 57)
-      const pukulan = Math.sin(2 * Math.PI * (62*t + 1.8*(1-Math.exp(-72*t))))
-      pulsa[i] = Math.min(1, t * 1800) * (
-        derau * (1.32 * Math.exp(-42 * t) + .65 * retak)
-        + .69 * pukulan * Math.exp(-25*t)
-        + .16 * retak * Math.sin(2 * Math.PI * 105 * ekor)
-      )
-    }
-    this.sampelLetup = sampel
+    this.sampelLetup = [buatSampelLetup(ctx, 76, 0), buatSampelLetup(ctx, 69, .071), buatSampelLetup(ctx, 84, .043)]
     this.kanalLetup = ctx.createGain()
+    this.kanalLetup.gain.value = 0
     this.filterLetup = ctx.createBiquadFilter()
     this.filterLetup.type = 'lowpass'
     this.filterLetup.Q.value = .65
@@ -212,9 +236,10 @@ export class SuaraMesin {
     this.resonansi?.gain.setTargetAtTime(2.5 + beban * 4, sekarang, .07)
     this.intake?.frequency.setTargetAtTime((520 + putaran * 1470 + beban * 340) * (kabin ? .7 : 1), sekarang, .07)
     const idle = (1 - Math.min(1, (rpm - IDLE) / 700)) * .014 * Math.sin(sekarang * 21)
-    const frekuensi = Math.max(IDLE, rpm) / 30 * (1 + idle)
-    this.utama.frequency.setTargetAtTime(frekuensi, sekarang, limiter ? 0.025 : 0.04)
-    this.harmoni.frequency.setTargetAtTime(frekuensi * 0.5, sekarang, 0.05)
+    const frekuensiSiklus = Math.max(IDLE, rpm) / 120 * (1 + idle)
+    const transisi = limiter ? .026 : .065
+    this.utama.frequency.setTargetAtTime(frekuensiSiklus, sekarang, transisi)
+    this.harmoni.frequency.setTargetAtTime(frekuensiSiklus * 8, sekarang, transisi)
     const bukaanSaringan = (230 + rpm * .19 + beban * (620 + 1660 * putaran)) * (kabin ? .60 : 1)
     this.saringan.frequency.setTargetAtTime(
       bukaanSaringan * (limiter ? .55 : 1),
@@ -227,20 +252,23 @@ export class SuaraMesin {
       : volume * this.volume
     this.gain.gain.setTargetAtTime(targetGain, sekarang, limiter ? 0.018 : 0.04)
     this.desis.gain.setTargetAtTime(
-      (.005 + beban * putaran * .075) * this.volume * (kabin ? .42 : 1) * (limiter ? .5 : 1),
+      (.004 + beban * putaran * .045) * this.volume * (kabin ? .42 : 1) * (limiter ? .5 : 1),
       sekarang,
       limiter ? .04 : .08,
     )
   }
 
-  letup(kabin: boolean): void {
-    if (!this.ctx || !this.sampelLetup || !this.kanalLetup || this.volume === 0) return
+  letup(kabin: boolean, rpm: number, limiter: boolean): void {
+    if (!this.ctx || !this.sampelLetup.length || !this.kanalLetup || this.volume === 0) return
     const sumber = this.ctx.createBufferSource()
-    sumber.buffer = this.sampelLetup
-    if (this.filterLetup) this.filterLetup.frequency.value = kabin ? 1400 : 5200
-    sumber.playbackRate.value = .91 + Math.random() * .18
-    this.kanalLetup.gain.cancelScheduledValues(this.ctx.currentTime)
-    this.kanalLetup.gain.value = this.volume * (kabin ? .34 : .60)
+    this.indeksLetup = (this.indeksLetup + 1 + Math.floor(Math.random() * (this.sampelLetup.length - 1))) % this.sampelLetup.length
+    sumber.buffer = this.sampelLetup[this.indeksLetup]
+    const t = this.ctx.currentTime
+    const putaran = Math.max(0, Math.min(1, (rpm - IDLE) / (REDLINE - IDLE)))
+    this.filterLetup?.frequency.setTargetAtTime((2150 + 1600 * putaran) * (kabin ? .4 : 1), t, .018)
+    sumber.playbackRate.value = .88 + .19 * putaran + (Math.random() - .5) * .035
+    const level = (.48 + .16 * putaran) * (limiter ? .84 : 1) * (kabin ? .62 : 1)
+    this.kanalLetup.gain.setTargetAtTime(this.volume * level, t, .008)
     sumber.connect(this.kanalLetup)
     sumber.onended = () => sumber.disconnect()
     sumber.start()

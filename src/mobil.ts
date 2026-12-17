@@ -903,7 +903,7 @@ export async function setupMobil(
       const diKabin = spek.kamera === 'interior'
       const potongBahanBakar = limiter && (kotakGigi.potongLimiter ?? 0) > 0
       if (backfire.update(dt, dataDrift.rpm, bebanMesin, dataDrift.namaGigi === 'R' ? 0 : dataDrift.gigi, limiter, potongBahanBakar)) {
-        suaraMesin.letup(diKabin)
+        suaraMesin.letup(diKabin, dataDrift.rpm, limiter)
       }
       suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin, potongBahanBakar, limiter)
       dataDrift.sinematik = modeSinematik
