@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
 import { siapkanVisual } from './visualMobil.ts'
+import { catBodi } from './garasi.ts'
 import type { RigRoda } from './roda.ts'
 import type { SpekGarasi } from './jenis.ts'
 
@@ -281,6 +282,7 @@ function pose(data: MobilShowroom, dx: number, skala: number, rotY: number, yPla
 }
 
 function terapkanCat(data: MobilShowroom, warna: string): void {
+  if (data.id === 'venturi') catBodi(data.model, warna)
   const c = new THREE.Color(warna)
   for (const mat of data.cat) mat.color.copy(c)
 }

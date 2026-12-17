@@ -52,6 +52,37 @@ export function simpanSpek(spek: SpekGarasi): void {
   try { localStorage.setItem(KUNCI, JSON.stringify(spek)) } catch { /* opsional */ }
 }
 
+const warnaVenturi = new WeakMap<THREE.MeshStandardMaterial, THREE.Color>()
+
+function catVenturi(bahan: THREE.MeshStandardMaterial, warna: string): void {
+  let cat = warnaVenturi.get(bahan)
+  if (!cat) {
+    const warnaCat = new THREE.Color()
+    cat = warnaCat
+    warnaVenturi.set(bahan, warnaCat)
+    bahan.onBeforeCompile = shader => {
+      shader.uniforms.catVenturi = { value: warnaCat }
+      shader.fragmentShader = 'uniform vec3 catVenturi;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        vec3 atlas = diffuseColor.rgb;
+        float biru = atlas.b - max(atlas.r, atlas.g);
+        float maskCat = smoothstep(.015, .048, biru) * smoothstep(.009, .035, atlas.b);
+        float nada = clamp(atlas.b / .105, .11, 2.5);
+        diffuseColor.rgb = mix(atlas, catVenturi * nada, maskCat);
+      `).replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, .35, maskCat * .92);
+      `).replace('#include <metalnessmap_fragment>', `
+        #include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, .48, maskCat * .9);
+      `)
+    }
+    bahan.customProgramCacheKey = () => 'venturi-blue-paint-mask'
+    bahan.needsUpdate = true
+  }
+  cat.set(warna)
+}
+
 export function catBodi(akar: THREE.Object3D, warna: string): THREE.MeshStandardMaterial[] {
   const hasil: THREE.MeshStandardMaterial[] = []
   akar.traverse((objek) => {
@@ -61,6 +92,13 @@ export function catBodi(akar: THREE.Object3D, warna: string): THREE.MeshStandard
     const daftar = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const bahan of daftar) {
       if (!(bahan instanceof THREE.MeshStandardMaterial)) continue
+      if (mesh.name === 'Venturi_Body' && bahan.name === 'Venturi_BakedExterior') {
+        // Ban memakai atlas yang sama, jadi siapkan material cat khusus mesh bodi.
+        const materialCat = warnaVenturi.has(bahan) ? bahan : bahan.clone()
+        mesh.material = materialCat
+        catVenturi(materialCat, warna)
+        continue
+      }
       // The Venturi has explicit paint slots; leave rubber, trim and lamps intact.
       if (bahan.name.startsWith('Venturi_') && bahan.name !== 'Venturi_Paint') continue
       if (/tire|glass|window|salon|light|lamp|brake|chrome/i.test(bahan.name)) continue

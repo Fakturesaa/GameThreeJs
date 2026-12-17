@@ -74,7 +74,7 @@ export function siapkanRoda(
   modelMobil.traverse((objek) => {
     const mesh = objek as THREE.Mesh
     if (!mesh.isMesh || !mesh.geometry) return
-    if (!POLA_RODA.test(mesh.name)) return
+    if (!POLA_RODA.test(mesh.name) || /steering/i.test(mesh.name)) return
     const material = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const geometri = mesh.geometry.clone()
     const matriks = new THREE.Matrix4().copy(keSasis).multiply(mesh.matrixWorld)
