@@ -77,7 +77,19 @@ body:not(.bermain) #kontrol-sentuh { display:none; }
 .pilihan-sesi label { color:#d7dce3; font:600 12px var(--font-hud); letter-spacing:.12em; text-transform:uppercase; }
 #sesi,#kode-room { width:100%; min-width:0; font:600 16px var(--font-hud); padding:12px; color:white; background:#151b25; border:1px solid #ffffff40; border-radius:7px; }
 #sesi { cursor:pointer; }
-#deskripsi-sesi { font-size:14px; color:#ced4de; margin:8px 0 16px; min-height:3em; line-height:1.5; text-shadow:0 1px 4px #000; }
+#deskripsi-sesi { font-size:13px; color:#ced4de; margin:6px 0 12px; line-height:1.4; text-shadow:0 1px 4px #000; }
+.kondisi-lintasan { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.kondisi-lintasan label { font:600 11px var(--font-hud); color:#d7dce3; letter-spacing:.12em; text-transform:uppercase; }
+.kondisi-lintasan svg { width:16px; height:16px; vertical-align:middle; margin-right:3px; fill:none; stroke:var(--aksen); stroke-width:2; stroke-linecap:round; }
+.kondisi-lintasan select {
+  display:block; width:100%; margin-top:6px; height:44px; padding:0 10px;
+  background:#151b25; color:var(--teks); font:600 15px var(--font-hud);
+  border:1px solid #ffffff40; border-radius:7px; cursor:pointer;
+}
+.kondisi-lintasan select:hover,#sesi:hover { border-color:var(--aksen); }
+.kondisi-lintasan kbd { display:none; }
+.stik .kondisi-lintasan kbd { display:inline; color:var(--aksen); }
+#pilihan-room { margin-bottom:12px; }
 #status-peta:not(:empty) { margin-bottom:12px; color:var(--aksen); }
 #mulai-arena { width:100%; min-height:58px; justify-content:space-between; text-transform:uppercase; font:italic 800 19px var(--font-hud); letter-spacing:.05em; }
 .menu-footer { border-top:1px solid #ffffff38; padding-top:16px; font-size:13px; }
@@ -102,13 +114,15 @@ body.stik :is(button,select,input):focus { outline:2px solid var(--aksen); outli
   .menu-hint { display:none; }
   .menu-footer { justify-content:flex-end; }
 }
-@media(max-height:720px) {
+@media(max-height:820px) {
   .menu-copy { padding:16px 0; }
   .menu-copy h1 { margin:6px 0 14px; font-size:36px; }
   .mode-card { padding:12px; gap:6px; }
   .mode-card svg { width:52px; height:32px; }
   .pilihan-sesi { margin-top:14px; }
-  #deskripsi-sesi { min-height:0; margin:8px 0 12px; }
+  #deskripsi-sesi { margin:6px 0 10px; }
+  .kondisi-lintasan { margin-bottom:12px; }
+  .kondisi-lintasan select { height:40px; }
   #mulai-arena { min-height:48px; }
   .menu-footer { padding-top:8px; }
 }
@@ -118,11 +132,11 @@ body.stik :is(button,select,input):focus { outline:2px solid var(--aksen); outli
   #buka-pengaturan span,.menu-eyebrow,.menu-footer { display:none; }
   .menu-brand { font-size:17px; }
   .menu-actions { gap:6px; }
-  .menu-copy { width:100%; max-width:480px; margin:auto auto 0; padding:clamp(126px,25dvh,310px) 0 0; }
+  .menu-copy { width:100%; max-width:480px; margin:auto auto 0; padding:clamp(90px,calc(100dvh - 595px),25dvh) 0 0; }
   .menu-copy h1 { font-size:32px; margin:0 0 14px; }
   .mode-card { padding:12px; gap:6px; }
   .mode-card svg { width:54px; height:32px; }
-  #deskripsi-sesi { min-height:0; }
+  #deskripsi-sesi { font-size:12px; }
 }
 @media(max-height:540px) and (orientation:landscape) {
   #menu-awal { --tepi:16px; padding-block:10px; }
@@ -134,6 +148,18 @@ body.stik :is(button,select,input):focus { outline:2px solid var(--aksen); outli
   .pilihan-sesi label { font-size:10px; }
   #sesi { padding:7px; font-size:14px; }
   #deskripsi-sesi { font-size:12px; }
+  .kondisi-lintasan { gap:8px; margin-bottom:8px; }
+  .kondisi-lintasan select { height:34px; margin-top:3px; }
+}
+@media(max-height:680px) and (orientation:landscape) {
+  .menu-footer,.menu-eyebrow { display:none; }
+  #menu-awal { padding-block:12px; }
+}
+@media(max-height:420px) and (orientation:landscape) {
+  .menu-copy { width:min(62vw,440px); }
+  .mode-card svg,#deskripsi-sesi { display:none; }
+  .pilihan-sesi { margin-bottom:8px; }
+  #mulai-arena { min-height:42px; font-size:16px; }
 }
 
 html,
