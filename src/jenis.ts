@@ -1,6 +1,10 @@
 export type ModeSesi = 'manual' | 'showcase' | 'time' | 'drift' | 'lawan' | 'duel' | 'daring'
 
-export type ModeKamera = 'kejar' | 'kap' | 'bumper' | 'orbit'
+export const NAMA_KAMERA = {
+  kejar: 'Kejar', bebas: '360°', kap: 'Kap mesin', orbit: 'Orbit otomatis', interior: 'Pengemudi',
+}
+export type ModeKamera = keyof typeof NAMA_KAMERA
+export const MODE_KAMERA = Object.keys(NAMA_KAMERA) as ModeKamera[]
 
 export interface SpekGarasi {
   nama: string

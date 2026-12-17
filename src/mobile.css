@@ -151,3 +151,18 @@
 @media (pointer: coarse) and (max-height: 540px) and (orientation: landscape) {
   #telemetri { display: none; }
 }
+
+/* Sisakan bagian tengah dasbor untuk setir dan panel instrumen asli. */
+@media (pointer: fine) and (min-width: 600px) {
+  body.kamera-kabin #panel-rpm {
+    left: auto; right: 16px; bottom: 16px; transform: none;
+    min-width: 0; padding: 8px 12px; gap: 8px;
+  }
+  body.kamera-kabin #speedometer-container {
+    left: auto; right: 16px; bottom: 98px; transform: none;
+    width: 110px; height: 44px; background: #0a0e14db; border-radius: 9px;
+  }
+  body.kamera-kabin :is(.speedometer-bg,.speedometer-face) { display: none; }
+  body.kamera-kabin #speedometer-reading { bottom: 0; line-height: 44px; font-size: 26px; }
+  body.kamera-kabin #telemetri { left: 16px; right: auto; bottom: 16px; }
+}
