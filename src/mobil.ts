@@ -10,6 +10,7 @@ import { catBodi, SPEK_AWAL } from './garasi.ts'
 import { langkahGigi, SuaraMesin, type KotakGigi } from './mesin.ts'
 import { MODE_KAMERA, type CuplikanMobil, type ModeKamera, type SpekGarasi } from './jenis.ts'
 import { pasangKameraPemain } from './kamera.ts'
+import { pasangBackfire } from './knalpot.ts'
 
 export interface DataDrift {
   /** Sudut slip absolut dalam derajat. */
@@ -161,6 +162,8 @@ export async function setupMobil(
 
   const ukuranMobil = new THREE.Box3().setFromObject(modelMobil).getSize(new THREE.Vector3())
   const lebarMobil = Math.min(ukuranMobil.x, ukuranMobil.z)
+  const backfire = pasangBackfire(modelMobil, lebarMobil)
+  let bukaanGas = 0
   const radiusTabrakan = lebarMobil * 0.5 + 0.12
   const sumbuTabrakan = Math.max(0, Math.max(ukuranMobil.x, ukuranMobil.z) * 0.5 - radiusTabrakan)
   const yDasarBodi = modelMobil.position.y
@@ -327,6 +330,8 @@ export async function setupMobil(
   }
 
   function aturUlang(): void {
+    backfire.reset()
+    bukaanGas = 0
     opsi.tabrakan?.reset?.()
     opsi.saatReset?.()
     const titik = posisiDiJalur(lintasan)
@@ -530,7 +535,7 @@ export async function setupMobil(
     dataDrift.gigi = hasilGigi.indeks
     dataDrift.namaGigi = hasilGigi.nama
     dataDrift.gas = gas
-    suaraMesin.blipPindah(hasilGigi.indeks)
+    bukaanGas = maju
     const inputTarget = kiri || kanan ? Number(kiri) - Number(kanan) : stik.belok
 
     inputBelok += (inputTarget - inputBelok) * (1 - Math.exp(-9 * delta))
@@ -764,7 +769,7 @@ export async function setupMobil(
     akhiriSinematik,
     aturUlang,
     setJeda(jeda): void {
-      if (permainanDijeda !== jeda) tombol.clear()
+      if (permainanDijeda !== jeda) { tombol.clear(); backfire.reset() }
       permainanDijeda = jeda
       if (jeda) {
         pindahNaik = false; pindahTurun = false; suaraMesin.diam()
@@ -928,7 +933,12 @@ export async function setupMobil(
         dataDrift.rpm = 4200 + Math.min(3200, dataDrift.kecepatan * 15)
         dataDrift.gas = true
       }
-      suaraMesin.perbarui(dataDrift.rpm, dataDrift.gas, false)
+      const bebanMesin = modeSinematik ? .78 : bukaanGas
+      const diKabin = spek.kamera === 'interior'
+      if (backfire.update(dt, dataDrift.rpm, bebanMesin, dataDrift.namaGigi === 'R' ? 0 : dataDrift.gigi)) {
+        suaraMesin.letup(diKabin)
+      }
+      suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin)
       dataDrift.sinematik = modeSinematik
 
       // Asap tebal dari kedua roda belakang.

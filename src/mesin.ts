@@ -76,7 +76,11 @@ export class SuaraMesin {
   private saringan: BiquadFilterNode | null = null
   private gain: GainNode | null = null
   private desis: GainNode | null = null
-  private gigiTerakhir = 1
+  private intake: BiquadFilterNode | null = null
+  private resonansi: BiquadFilterNode | null = null
+  private filterLetup: BiquadFilterNode | null = null
+  private sampelLetup: AudioBuffer | null = null
+  private kanalLetup: GainNode | null = null
   private hidup = false
   volume = 0.5
 
@@ -98,18 +102,41 @@ export class SuaraMesin {
     const desis = ctx.createBufferSource()
     desis.buffer = penyangga
     desis.loop = true
-    utama.type = 'sawtooth'
-    harmoni.type = 'square'
+    // Pulsa pembakaran empat silinder, dua kali per putaran poros engkol.
+    const harmonik = new Float32Array(33)
+    for (let i = 1; i < harmonik.length; i++) {
+      harmonik[i] = Math.exp(-i / 16) * (1 + .28 * Math.cos(i * 1.7)) / Math.sqrt(i)
+    }
+    utama.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonik.length), harmonik))
+    harmoni.type = 'triangle'
     saringan.type = 'lowpass'
     saringan.frequency.value = 420
     gain.gain.value = 0.0001
     desisGain.gain.value = 0.0001
     utama.connect(saringan)
-    harmoni.connect(saringan)
-    saringan.connect(gain)
-    desis.connect(desisGain)
+    const poros = ctx.createGain()
+    poros.gain.value = .42
+    harmoni.connect(poros).connect(saringan)
+    const resonansi = ctx.createBiquadFilter()
+    resonansi.type = 'peaking'
+    resonansi.Q.value = 1.05
+    resonansi.frequency.value = 190
+    saringan.connect(resonansi).connect(gain)
+    this.resonansi = resonansi
+    const intake = ctx.createBiquadFilter()
+    intake.type = 'bandpass'
+    intake.frequency.value = 820
+    intake.Q.value = .7
+    desis.connect(intake).connect(desisGain)
+    this.intake = intake
+    // Denyut intake mengunci ke frekuensi pembakaran, termasuk saat RPM turun.
+    const modulasi = ctx.createGain()
+    modulasi.gain.value = .50
+    const katup = ctx.createGain()
+    katup.gain.value = .65
+    utama.connect(modulasi).connect(katup.gain)
     gain.connect(ctx.destination)
-    desisGain.connect(ctx.destination)
+    desisGain.connect(katup).connect(ctx.destination)
     utama.start()
     harmoni.start()
     desis.start()
@@ -119,34 +146,59 @@ export class SuaraMesin {
     this.saringan = saringan
     this.gain = gain
     this.desis = desisGain
+    const sampel = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .27), ctx.sampleRate)
+    const pulsa = sampel.getChannelData(0)
+    let derau = 0
+    for (let i = 0; i < pulsa.length; i++) {
+      const t = i / ctx.sampleRate
+      derau += .36 * (Math.random() * 2 - 1 - derau)
+      const ekor = Math.max(0, t - .082)
+      const retak = Math.min(1, ekor * 800) * Math.exp(-ekor * 57)
+      const pukulan = Math.sin(2 * Math.PI * (62*t + 1.8*(1-Math.exp(-72*t))))
+      pulsa[i] = Math.min(1, t * 1800) * (
+        derau * (1.32 * Math.exp(-42 * t) + .65 * retak)
+        + .69 * pukulan * Math.exp(-25*t)
+        + .16 * retak * Math.sin(2 * Math.PI * 105 * ekor)
+      )
+    }
+    this.sampelLetup = sampel
+    this.kanalLetup = ctx.createGain()
+    this.filterLetup = ctx.createBiquadFilter()
+    this.filterLetup.type = 'lowpass'
+    this.filterLetup.Q.value = .65
+    this.kanalLetup.connect(this.filterLetup).connect(ctx.destination)
     this.hidup = true
     void ctx.resume()
   }
 
-  perbarui(rpm: number, gas: boolean, dijeda: boolean): void {
+  perbarui(rpm: number, beban: number, kabin: boolean): void {
     if (!this.ctx || !this.utama || !this.harmoni || !this.saringan || !this.gain || !this.desis) return
     const sekarang = this.ctx.currentTime
-    const dasar = Math.max(28, rpm / 60)
-    const frekuensi = dasar * 2
+    const putaran = Math.min(rpm / REDLINE, 1)
+    this.resonansi?.frequency.setTargetAtTime(150 + putaran * 235, sekarang, .08)
+    this.resonansi?.gain.setTargetAtTime(2.5 + beban * 4, sekarang, .07)
+    this.intake?.frequency.setTargetAtTime((520 + putaran * 1470 + beban * 340) * (kabin ? .7 : 1), sekarang, .07)
+    const idle = (1 - Math.min(1, (rpm - IDLE) / 700)) * .014 * Math.sin(sekarang * 21)
+    const frekuensi = Math.max(IDLE, rpm) / 30 * (1 + idle)
     this.utama.frequency.setTargetAtTime(frekuensi, sekarang, 0.04)
     this.harmoni.frequency.setTargetAtTime(frekuensi * 0.5, sekarang, 0.05)
-    this.saringan.frequency.setTargetAtTime(dijeda ? 280 : 380 + rpm * 0.42 + (gas ? 500 : 0), sekarang, 0.05)
-    const volume = dijeda ? 0.012 : 0.03 + (gas ? 0.05 : 0.012) + Math.min(rpm / 7600, 1) * 0.03
+    this.saringan.frequency.setTargetAtTime((230 + rpm * .19 + beban * (620 + 1660 * putaran)) * (kabin ? .60 : 1), sekarang, .06)
+    const volume = (.065 + beban * .095 + putaran * .055) * (kabin ? .8 : 1)
     this.gain.gain.setTargetAtTime(volume * this.volume, sekarang, 0.04)
-    this.desis.gain.setTargetAtTime(dijeda ? 0 : (0.008 + rpm / 7600 * 0.02) * this.volume, sekarang, 0.08)
+    this.desis.gain.setTargetAtTime((.005 + beban * putaran * .075) * this.volume * (kabin ? .42 : 1), sekarang, .08)
   }
 
-  blipPindah(gigi: number): void {
-    if (!this.hidup || gigi === this.gigiTerakhir || !this.gain || !this.ctx) {
-      this.gigiTerakhir = gigi
-      return
-    }
-    this.gigiTerakhir = gigi
-    const sekarang = this.ctx.currentTime
-    this.gain.gain.cancelScheduledValues(sekarang)
-    this.gain.gain.setValueAtTime(0.02 * this.volume, sekarang)
-    this.gain.gain.linearRampToValueAtTime(0.09 * this.volume, sekarang + 0.05)
-    this.gain.gain.linearRampToValueAtTime(0.045 * this.volume, sekarang + 0.16)
+  letup(kabin: boolean): void {
+    if (!this.ctx || !this.sampelLetup || !this.kanalLetup || this.volume === 0) return
+    const sumber = this.ctx.createBufferSource()
+    sumber.buffer = this.sampelLetup
+    if (this.filterLetup) this.filterLetup.frequency.value = kabin ? 1400 : 5200
+    sumber.playbackRate.value = .91 + Math.random() * .18
+    this.kanalLetup.gain.cancelScheduledValues(this.ctx.currentTime)
+    this.kanalLetup.gain.value = this.volume * (kabin ? .34 : .60)
+    sumber.connect(this.kanalLetup)
+    sumber.onended = () => sumber.disconnect()
+    sumber.start()
   }
 
   nada(frekuensi: number, durasi = 0.12): void {
@@ -168,6 +220,7 @@ export class SuaraMesin {
   diam(): void {
     if (!this.gain || !this.ctx) return
     this.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05)
+    this.kanalLetup?.gain.setTargetAtTime(0, this.ctx.currentTime, .012)
     this.desis?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05)
   }
 }
