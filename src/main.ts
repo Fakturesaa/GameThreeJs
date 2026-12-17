@@ -1,5 +1,6 @@
 ﻿import './style.css'
 import './mobile.css'
+import './garasi.css'
 import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
@@ -359,7 +360,7 @@ async function mulai(): Promise<void> {
   }))
   await pilihPeta('arena')
   const pengendali = pasangSesi({
-    scene, mobil, kamera, peta: () => pilihan, lintasan: () => aktif.lintasan,
+    scene, mobil, kamera, renderer, peta: () => pilihan, lintasan: () => aktif.lintasan,
     jalur: () => aktif.jalur, pilihPeta,
   })
 
@@ -403,7 +404,9 @@ async function mulai(): Promise<void> {
     pengendali.gambarHud()
 
     gradePass.uniforms.waktu.value = waktu
-    komposer?.render(delta)
+    // Saat garasi terbuka, garasi 3D menggambar ke kanvas yang sama dan
+    // komposer game dilewati agar tidak menimpa hasil render garasi.
+    if (!pengendali.gambarGarasi(delta)) komposer?.render(delta)
   })
 }
 

@@ -1,9 +1,13 @@
 import * as THREE from 'three'
 import { MODE_KAMERA, NAMA_KAMERA, type ModeKamera, type SpekGarasi } from './jenis.ts'
+import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
+import { Garasi3D } from './garasi3d.ts'
+import type { PresetKamera, StatusKamera } from './garasiKamera.ts'
 
 const KUNCI = 'drift-arena-garasi'
 
 export const SPEK_AWAL: SpekGarasi = {
+  mobil: '180sx',
   nama: 'ARENA GT',
   cat: '#ffb42e',
   mesin: 'sport',
@@ -14,7 +18,13 @@ export const SPEK_AWAL: SpekGarasi = {
   kamera: 'kejar',
 }
 
-const CAT = ['#ffb42e', '#e23b3b', '#1f6feb', '#f4f4f4', '#111111', '#7d5cff', '#1fa971', '#ff7ac3']
+const CAT = ['#b50920', '#ffb42e', '#e23b3b', '#1f6feb', '#f4f4f4', '#111111', '#7d5cff', '#1fa971', '#ff7ac3']
+
+const LABEL_MESIN: Record<SpekGarasi['mesin'], string> = { standar: 'Standar', sport: 'Sport', turbo: 'Turbo' }
+const TOP_SPEED: Record<SpekGarasi['mesin'], number> = { standar: 160, sport: 180, turbo: 200 }
+const LABEL_TRANSMISI: Record<SpekGarasi['transmisi'], string> = { auto: 'Otomatis', manual: 'Manual' }
+const LABEL_BAN: Record<SpekGarasi['ban'], string> = { jalan: 'Jalan', semi: 'Semi-slick', drift: 'Drift' }
+const LABEL_KAMERA: Record<ModeKamera, string> = NAMA_KAMERA
 
 export function muatSpek(): SpekGarasi {
   try {
@@ -23,6 +33,7 @@ export function muatSpek(): SpekGarasi {
     if (!mentah) return { ...SPEK_AWAL }
     const kamera = mentah.kamera === 'bumper' ? 'interior' : mentah.kamera
     return {
+      mobil: dataMobil(mentah.mobil).id,
       nama: typeof mentah.nama === 'string' ? mentah.nama.slice(0, 16) : SPEK_AWAL.nama,
       cat: /^#[0-9a-f]{6}$/i.test(mentah.cat ?? '') ? mentah.cat! : SPEK_AWAL.cat,
       mesin: ['standar', 'sport', 'turbo'].includes(mentah.mesin ?? '') ? mentah.mesin! : SPEK_AWAL.mesin,
@@ -50,6 +61,8 @@ export function catBodi(akar: THREE.Object3D, warna: string): THREE.MeshStandard
     const daftar = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const bahan of daftar) {
       if (!(bahan instanceof THREE.MeshStandardMaterial)) continue
+      // The Venturi has explicit paint slots; leave rubber, trim and lamps intact.
+      if (bahan.name.startsWith('Venturi_') && bahan.name !== 'Venturi_Paint') continue
       if (/tire|glass|window|salon|light|lamp|brake|chrome/i.test(bahan.name)) continue
       if (bahan.transparent && bahan.opacity < 0.85) continue
       if (bahan.metalness > 0.82 && bahan.roughness < 0.28) continue
@@ -61,11 +74,52 @@ export function catBodi(akar: THREE.Object3D, warna: string): THREE.MeshStandard
   return hasil
 }
 
+export interface OpsiGarasi {
+  /** Renderer utama game; dipakai bersama oleh garasi 3D. */
+  renderer?: THREE.WebGLRenderer
+}
+
+export interface PengendaliGarasi {
+  buka: () => void
+  tutup: () => void
+  spek: () => SpekGarasi
+  terapkanTampilan: (el: HTMLElement) => void
+  /** Render garasi 3D jika sedang terbuka & siap. `true` = frame sudah digambar. */
+  render: (dt: number) => boolean
+}
+
 export function pasangGarasi(
   jangkar: HTMLElement,
   onUbah: (spek: SpekGarasi) => void,
-): { buka: () => void; spek: () => SpekGarasi; terapkanTampilan: (el: HTMLElement) => void } {
+  opsi: OpsiGarasi = {},
+): PengendaliGarasi {
   let spek = muatSpek()
+  const profil = new Map<IdMobil, SpekGarasi>()
+  function muatProfil(): void {
+    profil.clear()
+    for (const item of MOBIL) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(`${KUNCI}-${item.id}`) ?? 'null') as
+          (Partial<Omit<SpekGarasi, 'kamera'>> & { kamera?: ModeKamera | 'bumper' }) | null
+        const kamera = raw?.kamera === 'bumper' ? 'interior' : raw?.kamera
+        if (raw && /^#[0-9a-f]{6}$/i.test(raw.cat ?? '') && ['standar', 'sport', 'turbo'].includes(raw.mesin ?? '')
+          && ['jalan', 'semi', 'drift'].includes(raw.ban ?? '') && ['auto', 'manual'].includes(raw.transmisi ?? '')
+          && kamera && MODE_KAMERA.includes(kamera)
+          && Number.isFinite(raw.sayap) && Number.isFinite(raw.tinggi)) {
+          profil.set(item.id, {
+            nama: spek.nama,
+            cat: raw.cat!, mesin: raw.mesin!, transmisi: raw.transmisi!, ban: raw.ban!,
+            kamera, mobil: item.id,
+            sayap: THREE.MathUtils.clamp(raw.sayap!, 0, 1), tinggi: THREE.MathUtils.clamp(raw.tinggi!, 0, 1),
+          })
+        }
+      } catch { /* Invalid saved profiles use the catalog preset. */ }
+    }
+    profil.set(spek.mobil, { ...spek })
+  }
+  muatProfil()
+
+  /* --------------------------------- Markup -------------------------------- */
   const panel = document.createElement('section')
   panel.id = 'panel-garasi'
   panel.setAttribute('role', 'dialog')
@@ -73,52 +127,167 @@ export function pasangGarasi(
   panel.setAttribute('aria-label', 'Garasi dan kustomisasi')
   panel.hidden = true
   panel.innerHTML = `
-    <form class="kartu-garasi" id="form-garasi">
-      <header><p>GARASI</p><h2>Bangun mobilmu</h2></header>
-      <label>Nama pembalap<input id="garasi-nama" maxlength="16" /></label>
-      <div class="garasi-cat" id="garasi-cat"></div>
-      <label>Mesin
-        <select id="garasi-mesin">
-          <option value="standar">Standar · 160 km/j</option>
-          <option value="sport">Sport · 180 km/j</option>
-          <option value="turbo">Turbo · 200 km/j</option>
-        </select>
-      </label>
-      <label>Transmisi
-        <select id="garasi-transmisi">
-          <option value="auto">Otomatis</option>
-          <option value="manual">Manual · Q turun / E naik</option>
-        </select>
-      </label>
-      <label>Ban
-        <select id="garasi-ban">
-          <option value="jalan">Jalan · grip tinggi</option>
-          <option value="semi">Semi-slick</option>
-          <option value="drift">Drift · mudah selip</option>
-        </select>
-      </label>
-      <label>Sayap belakang<input id="garasi-sayap" type="range" min="0" max="1" step="0.05" /></label>
-      <label>Tinggi kaki-kaki<input id="garasi-tinggi" type="range" min="0" max="1" step="0.05" /></label>
-      <label>Kamera awal
-        <select id="garasi-kamera">
-          ${MODE_KAMERA.map(mode => `<option value="${mode}">${NAMA_KAMERA[mode]}</option>`).join('')}
-        </select>
-      </label>
-      <div class="garasi-aksi">
-        <button type="submit" class="menu-start"><span>SIMPAN</span></button>
-        <button type="button" id="garasi-tutup" class="menu-settings">TUTUP</button>
+    <div class="g3d-viewport" id="garasi-viewport" aria-label="Pratinjau 3D mobil. Geser untuk memutar, cubit atau scroll untuk zoom."></div>
+    <div class="g3d-hud">
+      <header class="g3d-atas">
+        <div class="g3d-identitas">
+          <span class="g3d-eyebrow">GARASI / KOLEKSI</span>
+          <strong id="mobil-aktif" aria-live="polite"></strong>
+        </div>
+        <div class="g3d-kamera" role="group" aria-label="Sudut pandang kamera">
+          <button type="button" data-preset="tiga-suku" aria-pressed="true">3/4 Depan</button>
+          <button type="button" data-preset="depan" aria-pressed="false">Depan</button>
+          <button type="button" data-preset="samping" aria-pressed="false">Samping</button>
+          <button type="button" data-preset="belakang" aria-pressed="false">Belakang</button>
+          <button type="button" data-preset="atas" aria-pressed="false">Atas</button>
+          <button type="button" id="garasi-putar" class="g3d-putar" aria-pressed="true" aria-label="Putar otomatis" title="Putar otomatis">&#8635;</button>
+        </div>
+      </header>
+
+      <aside class="g3d-info" aria-label="Informasi mobil">
+        <span class="g3d-kategori" id="g3d-kategori"></span>
+        <h2 id="g3d-nama"></h2>
+        <p class="g3d-ringkasan" id="g3d-ringkasan"></p>
+        <ul class="g3d-kelebihan" id="g3d-kelebihan"></ul>
+        <dl class="g3d-spek" id="g3d-spek"></dl>
+      </aside>
+
+      <div class="g3d-bawah">
+        <div class="g3d-nav" role="group" aria-label="Ganti mobil">
+          <button type="button" id="mobil-sebelum" class="g3d-panah" aria-label="Mobil sebelumnya">&#8592;</button>
+          <div class="g3d-titik" id="g3d-titik" aria-hidden="true"></div>
+          <button type="button" id="mobil-sesudah" class="g3d-panah" aria-label="Mobil berikutnya">&#8594;</button>
+        </div>
+        <p class="g3d-petunjuk">Geser untuk memutar &middot; Scroll / cubit untuk zoom &middot; Dobel klik untuk reset</p>
       </div>
-    </form>`
+
+      <div class="g3d-aksi">
+        <button type="submit" form="form-garasi" class="g3d-gunakan" id="garasi-gunakan"><span>GUNAKAN MOBIL</span></button>
+        <div class="g3d-aksi-baris">
+          <button type="button" class="g3d-sekunder" id="garasi-setelan" aria-expanded="false" aria-controls="form-garasi">SETELAN</button>
+          <button type="button" class="g3d-sekunder g3d-tutup" id="garasi-tutup">KEMBALI</button>
+        </div>
+      </div>
+
+      <form class="g3d-laci" id="form-garasi" aria-label="Setelan mobil" hidden>
+        <div class="g3d-laci-kepala">
+          <div><small>SETELAN MOBIL</small><strong>Kustomisasi</strong></div>
+          <button type="button" class="g3d-laci-tutup" id="garasi-laci-tutup" aria-label="Tutup setelan">&#10005;</button>
+        </div>
+        <div class="g3d-laci-isi">
+          <label class="g3d-medan">Nama pembalap<input id="garasi-nama" maxlength="16" autocomplete="off" /></label>
+
+          <fieldset class="g3d-warna"><legend>Warna cat</legend><div class="garasi-cat" id="garasi-cat"></div></fieldset>
+
+          <div class="g3d-grid">
+            <label class="g3d-medan">Mesin
+              <select id="garasi-mesin">
+                <option value="standar">Standar · 160 km/j</option>
+                <option value="sport">Sport · 180 km/j</option>
+                <option value="turbo">Turbo · 200 km/j</option>
+              </select>
+            </label>
+            <label class="g3d-medan">Transmisi
+              <select id="garasi-transmisi">
+                <option value="auto">Otomatis</option>
+                <option value="manual">Manual · Q / E</option>
+              </select>
+            </label>
+            <label class="g3d-medan">Ban
+              <select id="garasi-ban">
+                <option value="jalan">Jalan · grip tinggi</option>
+                <option value="semi">Semi-slick</option>
+                <option value="drift">Drift · mudah selip</option>
+              </select>
+            </label>
+            <label class="g3d-medan">Kamera awal
+              <select id="garasi-kamera">
+                ${MODE_KAMERA.map(mode => `<option value="${mode}">${NAMA_KAMERA[mode]}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+
+          <label class="g3d-medan g3d-geser">Downforce sayap<output id="garasi-sayap-nilai">65%</output><input id="garasi-sayap" type="range" min="0" max="1" step="0.05" /></label>
+          <label class="g3d-medan g3d-geser">Tinggi kaki-kaki<output id="garasi-tinggi-nilai">35%</output><input id="garasi-tinggi" type="range" min="0" max="1" step="0.05" /></label>
+          <p class="g3d-catatan">Setelan tiap mobil disimpan terpisah. Perubahan tersimpan saat menekan <b>Gunakan Mobil</b>.</p>
+        </div>
+      </form>
+
+      <div class="g3d-muat" id="garasi-muat" role="status">
+        <div class="g3d-muat-kartu">
+          <span class="g3d-muat-putar" aria-hidden="true"></span>
+          <strong id="garasi-muat-judul">MENYIAPKAN GARASI 3D</strong>
+          <small id="garasi-muat-teks">Memuat ruang bengkel&hellip;</small>
+        </div>
+      </div>
+    </div>`
   document.body.appendChild(panel)
 
-  const nama = panel.querySelector<HTMLInputElement>('#garasi-nama')!
-  const mesin = panel.querySelector<HTMLSelectElement>('#garasi-mesin')!
-  const transmisi = panel.querySelector<HTMLSelectElement>('#garasi-transmisi')!
-  const ban = panel.querySelector<HTMLSelectElement>('#garasi-ban')!
-  const sayap = panel.querySelector<HTMLInputElement>('#garasi-sayap')!
-  const tinggi = panel.querySelector<HTMLInputElement>('#garasi-tinggi')!
-  const kamera = panel.querySelector<HTMLSelectElement>('#garasi-kamera')!
-  const kotakCat = panel.querySelector<HTMLDivElement>('#garasi-cat')!
+  const q = <T extends HTMLElement>(sel: string): T => panel.querySelector<T>(sel)!
+  const viewport = q<HTMLDivElement>('#garasi-viewport')
+  const nama = q<HTMLInputElement>('#garasi-nama')
+  const mesin = q<HTMLSelectElement>('#garasi-mesin')
+  const transmisi = q<HTMLSelectElement>('#garasi-transmisi')
+  const ban = q<HTMLSelectElement>('#garasi-ban')
+  const sayap = q<HTMLInputElement>('#garasi-sayap')
+  const tinggi = q<HTMLInputElement>('#garasi-tinggi')
+  const kamera = q<HTMLSelectElement>('#garasi-kamera')
+  const kotakCat = q<HTMLDivElement>('#garasi-cat')
+  const form = q<HTMLFormElement>('#form-garasi')
+  const laci = form
+  const tombolSetelan = q<HTMLButtonElement>('#garasi-setelan')
+  const tombolTutupLaci = q<HTMLButtonElement>('#garasi-laci-tutup')
+  const tombolPutar = q<HTMLButtonElement>('#garasi-putar')
+  const muatOverlay = q<HTMLDivElement>('#garasi-muat')
+  const muatJudul = q<HTMLElement>('#garasi-muat-judul')
+  const muatTeks = q<HTMLElement>('#garasi-muat-teks')
+  const elNama = q<HTMLElement>('#g3d-nama')
+  const elKategori = q<HTMLElement>('#g3d-kategori')
+  const elRingkasan = q<HTMLElement>('#g3d-ringkasan')
+  const elKelebihan = q<HTMLUListElement>('#g3d-kelebihan')
+  const elSpek = q<HTMLDListElement>('#g3d-spek')
+  const elTitik = q<HTMLDivElement>('#g3d-titik')
+  const elSayapNilai = q<HTMLOutputElement>('#garasi-sayap-nilai')
+  const elTinggiNilai = q<HTMLOutputElement>('#garasi-tinggi-nilai')
+  const elMobilAktif = q<HTMLElement>('#mobil-aktif')
+
+  /* ------------------------------- Render info ------------------------------ */
+  function perbaruiInfo(): void {
+    const item = dataMobil(spek.mobil)
+    elKategori.textContent = item.kategori
+    elNama.textContent = item.nama
+    elRingkasan.textContent = item.ringkasan
+    elKelebihan.replaceChildren(...item.kelebihan.map((teks) => {
+      const li = document.createElement('li')
+      li.textContent = teks
+      return li
+    }))
+    const baris: Array<[string, string]> = [
+      ['Mesin', `${LABEL_MESIN[spek.mesin]} · ${TOP_SPEED[spek.mesin]} km/j`],
+      ['Transmisi', LABEL_TRANSMISI[spek.transmisi]],
+      ['Ban', LABEL_BAN[spek.ban]],
+      ['Sayap', `${Math.round(spek.sayap * 100)}%`],
+      ['Kaki-kaki', `${Math.round(spek.tinggi * 100)}%`],
+      ['Kamera', LABEL_KAMERA[spek.kamera]],
+    ]
+    elSpek.replaceChildren(...baris.map(([label, nilai]) => {
+      const wadah = document.createElement('div')
+      const dt = document.createElement('dt')
+      const dd = document.createElement('dd')
+      dt.textContent = label
+      dd.textContent = nilai
+      wadah.append(dt, dd)
+      return wadah
+    }))
+    elSayapNilai.textContent = `${Math.round(spek.sayap * 100)}%`
+    elTinggiNilai.textContent = `${Math.round(spek.tinggi * 100)}%`
+    elMobilAktif.textContent = 'Dipilih: ' + item.nama
+    elTitik.replaceChildren(...MOBIL.map((m) => {
+      const titik = document.createElement('span')
+      titik.classList.toggle('aktif', m.id === spek.mobil)
+      return titik
+    }))
+  }
 
   function gambarCat(): void {
     kotakCat.replaceChildren()
@@ -128,10 +297,12 @@ export function pasangGarasi(
       tombol.className = 'swatch'
       tombol.style.background = warna
       tombol.setAttribute('aria-label', 'Cat ' + warna)
+      tombol.setAttribute('aria-pressed', String(warna === spek.cat))
       tombol.classList.toggle('aktif', warna === spek.cat)
       tombol.addEventListener('click', () => {
         spek = { ...spek, cat: warna }
         gambarCat()
+        garasi3d?.perbaruiWarna(warna)
         onUbah(spek)
       })
       kotakCat.appendChild(tombol)
@@ -147,10 +318,12 @@ export function pasangGarasi(
     tinggi.value = String(spek.tinggi)
     kamera.value = spek.kamera
     gambarCat()
+    perbaruiInfo()
   }
 
   function bacaForm(): SpekGarasi {
     spek = {
+      mobil: spek.mobil,
       nama: nama.value.trim().slice(0, 16) || 'ARENA GT',
       cat: spek.cat,
       mesin: mesin.value as SpekGarasi['mesin'],
@@ -163,19 +336,186 @@ export function pasangGarasi(
     return spek
   }
 
-  panel.querySelector('#form-garasi')?.addEventListener('submit', (e) => {
+  /* --------------------------------- Garasi 3D ------------------------------- */
+  let garasi3d: Garasi3D | null = null
+  let siapMenunggu: Promise<void> | null = null
+  let mobilTampil: IdMobil | null = null
+  let arahTertunda: -1 | 0 | 1 = 0
+
+  function terapkanStatusKamera(status: StatusKamera): void {
+    for (const tombol of panel.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+      const aktif = tombol.dataset.preset === status.preset
+      tombol.classList.toggle('aktif', aktif)
+      tombol.setAttribute('aria-pressed', String(aktif))
+    }
+    tombolPutar.classList.toggle('aktif', status.auto)
+    tombolPutar.setAttribute('aria-pressed', String(status.auto))
+  }
+
+  function siapkanTampilan3d(): void {
+    if (!garasi3d?.siap) return
+    const status = garasi3d.statusKamera
+    if (status) terapkanStatusKamera(status)
+    if (mobilTampil === spek.mobil) {
+      garasi3d.perbaruiSpek(spek)
+      return
+    }
+    if (garasi3d.tampilkanMobil(spek, arahTertunda)) {
+      mobilTampil = spek.mobil
+      arahTertunda = 0
+    }
+  }
+
+  function tampilkan3d(arah: -1 | 0 | 1): void {
+    if (!garasi3d?.siap) {
+      arahTertunda = arah
+      return
+    }
+    if (garasi3d.tampilkanMobil(spek, arah)) {
+      mobilTampil = spek.mobil
+      arahTertunda = 0
+    }
+  }
+
+  function selesaikanMuat(): void {
+    panel.classList.add('dimuat')
+    muatOverlay.hidden = true
+  }
+
+  function pastikan3d(): void {
+    if (!opsi.renderer) {
+      panel.classList.add('tanpa-3d', 'dimuat')
+      muatOverlay.hidden = true
+      return
+    }
+    if (!garasi3d) {
+      garasi3d = new Garasi3D({
+        renderer: opsi.renderer,
+        wadah: viewport,
+        onProgres: (selesai, total) => {
+          muatTeks.textContent = `Memuat kendaraan ${selesai}/${total}…`
+        },
+        onKamera: terapkanStatusKamera,
+      })
+    }
+    if (garasi3d.siap) {
+      selesaikanMuat()
+      siapkanTampilan3d()
+      return
+    }
+    if (siapMenunggu) return
+    panel.classList.remove('gagal-muat', 'dimuat')
+    muatJudul.textContent = 'MENYIAPKAN GARASI 3D'
+    muatTeks.textContent = 'Memuat ruang bengkel…'
+    muatOverlay.hidden = false
+    siapMenunggu = garasi3d.muat().then(() => {
+      siapMenunggu = null
+      selesaikanMuat()
+      siapkanTampilan3d()
+    }).catch((galat: unknown) => {
+      siapMenunggu = null
+      panel.classList.add('gagal-muat')
+      muatJudul.textContent = 'GAGAL MENYIAPKAN GARASI 3D'
+      muatTeks.textContent = (galat instanceof Error ? galat.message : String(galat)) + ' — tutup lalu coba lagi.'
+      console.error('Garasi 3D gagal dimuat:', galat)
+    })
+  }
+
+  /* -------------------------------- Interaksi ------------------------------- */
+  function aturLaci(buka: boolean): void {
+    laci.hidden = !buka
+    tombolSetelan.setAttribute('aria-expanded', String(buka))
+    panel.classList.toggle('laci-terbuka', buka)
+  }
+  tombolSetelan.addEventListener('click', () => aturLaci(Boolean(laci.hidden)))
+  tombolTutupLaci.addEventListener('click', () => {
+    aturLaci(false)
+    tombolSetelan.focus()
+  })
+
+  for (const tombol of panel.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+    tombol.addEventListener('click', () => {
+      if (!garasi3d?.siap) return
+      garasi3d.aturPreset(tombol.dataset.preset as PresetKamera)
+    })
+  }
+  tombolPutar.addEventListener('click', () => {
+    if (!garasi3d?.siap) return
+    garasi3d.setAutoRotate(!garasi3d.autoRotate)
+  })
+
+  function gantiMobil(arah: -1 | 1): void {
+    profil.set(spek.mobil, { ...bacaForm() })
+    const indeks = MOBIL.findIndex((m) => m.id === spek.mobil)
+    const item = MOBIL[(indeks + arah + MOBIL.length) % MOBIL.length]
+    spek = {
+      ...(profil.get(item.id) ?? { ...SPEK_AWAL, mobil: item.id, cat: item.warna, mesin: item.mesin, ban: item.ban }),
+      nama: spek.nama,
+      kamera: spek.kamera,
+    }
+    isiForm()
+    tampilkan3d(arah)
+    onUbah(spek)
+  }
+  q<HTMLButtonElement>('#mobil-sebelum').addEventListener('click', () => gantiMobil(-1))
+  q<HTMLButtonElement>('#mobil-sesudah').addEventListener('click', () => gantiMobil(1))
+
+  for (const el of [mesin, transmisi, ban, sayap, tinggi, kamera, nama]) {
+    el.addEventListener('input', () => {
+      const baru = bacaForm()
+      if (el !== nama) perbaruiInfo()
+      garasi3d?.perbaruiSpek(baru)
+      onUbah(baru)
+    })
+  }
+
+  form.addEventListener('submit', (e) => {
     e.preventDefault()
     simpanSpek(bacaForm())
+    profil.set(spek.mobil, { ...spek })
+    try {
+      for (const [id, nilai] of profil) localStorage.setItem(`${KUNCI}-${id}`, JSON.stringify(nilai))
+    } catch { /* Optional storage. */ }
+    garasi3d?.perbaruiSpek(spek)
     onUbah(spek)
-    panel.hidden = true
+    tutupPanel()
   })
-  panel.querySelector('#garasi-tutup')?.addEventListener('click', () => {
+
+  function tutupPanel(): void {
+    if (panel.hidden) return
+    panel.hidden = true
+    document.body.classList.remove('garasi-terbuka')
+    aturLaci(false)
+  }
+
+  q<HTMLButtonElement>('#garasi-tutup').addEventListener('click', () => {
     spek = muatSpek()
+    muatProfil()
+    isiForm()
+    garasi3d?.perbaruiSpek(spek)
+    if (mobilTampil !== spek.mobil) {
+      arahTertunda = 0
+      if (garasi3d?.siap) {
+        if (garasi3d.tampilkanMobil(spek, 0)) {
+          mobilTampil = spek.mobil
+          arahTertunda = 0
+        }
+      }
+    }
     onUbah(spek)
-    panel.hidden = true
+    tutupPanel()
   })
-  for (const el of [mesin, transmisi, ban, sayap, tinggi, kamera, nama]) {
-    el.addEventListener('input', () => onUbah(bacaForm()))
+
+  function buka(): void {
+    isiForm()
+    aturLaci(false)
+    panel.hidden = false
+    document.body.classList.add('garasi-terbuka')
+    pastikan3d()
+    if (garasi3d?.siap) {
+      const status = garasi3d.statusKamera
+      if (status) terapkanStatusKamera(status)
+    }
   }
 
   const tombol = document.createElement('button')
@@ -184,23 +524,26 @@ export function pasangGarasi(
   tombol.className = 'menu-settings'
   tombol.textContent = 'Garasi'
   jangkar.prepend(tombol)
-  tombol.addEventListener('click', () => {
-    isiForm()
-    panel.hidden = false
-  })
+  tombol.addEventListener('click', buka)
   isiForm()
 
   return {
-    buka: () => { isiForm(); panel.hidden = false },
+    buka,
+    tutup: tutupPanel,
     spek: () => spek,
     terapkanTampilan: (el) => {
       const judul = el.querySelector('b')
       const spec = el.querySelector('.car-spec')
-      if (judul) judul.textContent = spek.nama
+      if (judul) judul.textContent = dataMobil(spek.mobil).nama
       if (spec) {
         const mesinLabel = spek.mesin === 'turbo' ? 'TURBO' : spek.mesin === 'sport' ? 'SPORT' : 'STD'
         spec.innerHTML = `${mesinLabel} <b>·</b> ${spek.transmisi === 'manual' ? 'MANUAL' : 'AUTO'} <b>·</b> ${spek.ban.toUpperCase()}`
       }
+    },
+    render: (dt) => {
+      if (panel.hidden || !garasi3d?.siap) return false
+      garasi3d.render(dt)
+      return true
     },
   }
 }

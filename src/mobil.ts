@@ -5,7 +5,8 @@ import type { Tabrakan } from './tabrakan.ts'
 import { bacaStik, type InputStik } from './stik.ts'
 import { tingkatkanKualitasTekstur } from './world.ts'
 import { AsapBan, JejakBan } from './efek.ts'
-import { siapkanRoda, type RigRoda } from './roda.ts'
+import { siapkanVisual } from './visualMobil.ts'
+import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
 import { catBodi, SPEK_AWAL } from './garasi.ts'
 import { langkahGigi, SuaraMesin, type KotakGigi } from './mesin.ts'
 import { MODE_KAMERA, type CuplikanMobil, type ModeKamera, type SpekGarasi } from './jenis.ts'
@@ -138,90 +139,42 @@ export async function setupMobil(
   opsi: OpsiMobil = {},
 ): Promise<KontrolMobil> {
   const loader = new GLTFLoader(opsi.manajer)
-  const gltf = await loader.loadAsync('/assets/car1.glb')
-  const modelMobil = gltf.scene
-
-  const ukuranAwal = new THREE.Box3().setFromObject(modelMobil).getSize(new THREE.Vector3())
-  const lebarModel = Math.min(ukuranAwal.x, ukuranAwal.z)
-  const lebarMobilTarget = THREE.MathUtils.clamp(lintasan.lebar * 0.34, 1.5, 2.4)
-  const skala = lebarMobilTarget / Math.max(lebarModel, 0.001)
-  modelMobil.scale.setScalar(skala)
-  modelMobil.updateMatrixWorld(true)
-
-  const kotak = new THREE.Box3().setFromObject(modelMobil)
-  const pusat = kotak.getCenter(new THREE.Vector3())
-  modelMobil.position.set(-pusat.x, -kotak.min.y, -pusat.z)
-  modelMobil.rotation.y = Math.PI
-  modelMobil.updateMatrixWorld(true)
-
-  const kotak2 = new THREE.Box3().setFromObject(modelMobil)
-  const pusat2 = kotak2.getCenter(new THREE.Vector3())
-  modelMobil.position.x -= pusat2.x
-  modelMobil.position.z -= pusat2.z
-  modelMobil.updateMatrixWorld(true)
-
-  const ukuranMobil = new THREE.Box3().setFromObject(modelMobil).getSize(new THREE.Vector3())
-  const lebarMobil = Math.min(ukuranMobil.x, ukuranMobil.z)
-  const backfire = pasangBackfire(modelMobil, lebarMobil)
+  // Preload both cars once; switching never leaves the player with a partial model.
+  const visuals = await Promise.all(MOBIL.map(async item => ({
+    id: item.id, ...siapkanVisual((await loader.loadAsync(item.aset)).scene, item.id),
+  })))
+  let aktifMobil = SPEK_AWAL.mobil
+  let { modelMobil, sasis, rig, tapak, radiusTabrakan, sumbuTabrakan,
+    yDasarBodi, lampuRem, tinggiSasisAwal } = visuals.find(v => v.id === aktifMobil)!
   let bukaanGas = 0
-  const radiusTabrakan = lebarMobil * 0.5 + 0.12
-  const sumbuTabrakan = Math.max(0, Math.max(ukuranMobil.x, ukuranMobil.z) * 0.5 - radiusTabrakan)
-  const yDasarBodi = modelMobil.position.y
 
-  const lampuRem: THREE.MeshStandardMaterial[] = []
-  modelMobil.traverse((objek) => {
-    const mesh = objek as THREE.Mesh
-    if (!mesh.isMesh) return
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    const mat = mesh.material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[]
-    const daftar = Array.isArray(mat) ? mat : [mat]
-    for (const m of daftar) {
-      if (/redglass|tail|brake/i.test(m.name) && !lampuRem.includes(m)) {
-        m.emissive.setHex(0xff1806)
-        m.emissiveIntensity = 0.12
-        lampuRem.push(m)
-      }
+  // Backfire dibuat malas per mobil agar selalu menempel pada model aktif.
+  const backfires = new Map<IdMobil, ReturnType<typeof pasangBackfire>>()
+  function backfireAktif(): ReturnType<typeof pasangBackfire> {
+    let b = backfires.get(aktifMobil)
+    if (!b) {
+      const visual = visuals.find(v => v.id === aktifMobil)!
+      b = pasangBackfire(visual.modelMobil, dataMobil(aktifMobil).lebar)
+      backfires.set(aktifMobil, b)
     }
-  })
-
-  const sasis = new THREE.Group()
-  sasis.name = 'Sasis_Mobil'
-  sasis.add(modelMobil)
+    return b
+  }
+  const backfire = {
+    reset(): void {
+      for (const b of backfires.values()) b.reset()
+    },
+    update(dt: number, rpm: number, beban: number, gigi: number): boolean {
+      return backfireAktif().update(dt, rpm, beban, gigi)
+    },
+  }
   const spekAwal: SpekGarasi = { ...SPEK_AWAL }
   catBodi(modelMobil, spekAwal.cat)
-  const spoiler = new THREE.Group()
-  spoiler.name = 'Sayap_Garasi'
-  const lebarSayap = Math.max(1.1, ukuranMobil.x * 0.66)
-  const dudukanSayap = new THREE.MeshStandardMaterial({ color: 0x17191d, metalness: 0.55, roughness: 0.4 })
-  const bilahSayap = new THREE.MeshStandardMaterial({ color: spekAwal.cat, metalness: 0.5, roughness: 0.28 })
-  const geometriKaki = new THREE.BoxGeometry(0.09, 0.34, 0.1)
-  const geometriBilah = new THREE.BoxGeometry(lebarSayap, 0.09, 0.34)
-  for (const x of [-lebarSayap * 0.27, lebarSayap * 0.27]) {
-    const kaki = new THREE.Mesh(geometriKaki, dudukanSayap)
-    kaki.position.set(x, ukuranMobil.y * 0.5 + 0.16, ukuranMobil.z * 0.36)
-    spoiler.add(kaki)
-  }
-  const bilah = new THREE.Mesh(geometriBilah, bilahSayap)
-  bilah.position.set(0, ukuranMobil.y * 0.5 + 0.34, ukuranMobil.z * 0.36)
-  spoiler.add(bilah)
-  sasis.add(spoiler)
-
   const mobil = new THREE.Group()
   mobil.name = 'Mobil_Pemain'
+  mobil.userData.mobil = aktifMobil
   mobil.add(sasis)
   scene.add(mobil)
-
-  // Pisahkan roda menjadi empat unit agar bisa counter-steer dan berputar.
-  sasis.updateMatrixWorld(true)
-  const rig: RigRoda | null = siapkanRoda(modelMobil, sasis)
-  const tapak = rig ? Object.values(rig.posisiKontak) : [
-    new THREE.Vector3(-.86, 0, -1.56), new THREE.Vector3(.86, 0, -1.56),
-    new THREE.Vector3(-.86, 0, 1.57), new THREE.Vector3(.86, 0, 1.57),
-  ]
-  sasis.position.y = -Math.min(...tapak.map(t => t.y))
-  const tinggiSasisAwal = sasis.position.y
-  if (opsi.renderer) tingkatkanKualitasTekstur(mobil, opsi.renderer)
+  if (opsi.renderer) for (const visual of visuals) tingkatkanKualitasTekstur(visual.sasis, opsi.renderer)
 
   const asap = new AsapBan(scene)
   const jejak = new JejakBan(scene)
@@ -305,7 +258,8 @@ export async function setupMobil(
   let fovKamera = 58
   const kameraPemain = pasangKameraPemain(
     opsi.renderer?.domElement ?? document.querySelector<HTMLCanvasElement>('#game')!,
-    modelMobil, lebarMobil, () => gameplayAktif && !permainanDijeda ? spek.kamera : null,
+    () => ({ model: modelMobil, lebar: dataMobil(aktifMobil).lebar }),
+    () => gameplayAktif && !permainanDijeda ? spek.kamera : null,
   )
 
   const arahMaju = new THREE.Vector3()
@@ -395,11 +349,25 @@ export async function setupMobil(
   }
 
   function terapkanSpek(spekBaru: SpekGarasi): void {
-    spek = { ...SPEK_AWAL, ...spekBaru }
+    spek = { ...SPEK_AWAL, ...spekBaru, mobil: dataMobil(spekBaru.mobil).id }
+    if (spek.mobil !== aktifMobil) {
+      mobil.remove(sasis)
+      ;({ modelMobil, sasis, rig, tapak, radiusTabrakan, sumbuTabrakan,
+        yDasarBodi, lampuRem, tinggiSasisAwal } = visuals.find(v => v.id === spek.mobil)!)
+      aktifMobil = spek.mobil
+      mobil.userData.mobil = aktifMobil
+      mobil.add(sasis)
+      modelMobil.position.y = yDasarBodi
+      modelMobil.rotation.x = modelMobil.rotation.z = 0
+      sasis.rotation.set(0, 0, 0)
+      yBodi = yDasarBodi
+      gulirBodi = anggukBodi = getarBodi = kemudiRoda = 0
+      bukaanGas = 0
+      backfire.reset()
+      rig?.perbarui(0, 0, 0, 0)
+      asap.bersihkan(); jejak.bersihkan(); jejak.putus()
+    }
     catBodi(modelMobil, spek.cat)
-    bilah.material.color.set(spek.cat)
-    spoiler.visible = spek.sayap > 0.02
-    spoiler.scale.set(0.72 + spek.sayap * 0.42, 0.6 + spek.sayap * 0.55, 0.72 + spek.sayap * 0.42)
     sasis.position.y = tinggiSasisAwal
     dataDrift.transmisi = spek.transmisi
     dataDrift.kamera = spek.kamera
@@ -804,7 +772,7 @@ export async function setupMobil(
     },
     aturPenanganReset(fn): void { penanganReset = fn },
     aturIzinSinematik(boleh): void { demoTersedia = boleh },
-    snapshot(): CuplikanMobil { return { x: posX, y: tinggiMobil, z: posZ, rot: rotasiY, kmh: dataDrift.kecepatan } },
+    snapshot(): CuplikanMobil { return { mobil: aktifMobil, x: posX, y: tinggiMobil, z: posZ, rot: rotasiY, kmh: dataDrift.kecepatan } },
     dorong(x, z, kuat): void {
       posX += x * kuat; posZ += z * kuat
       kecepatanManual *= Math.max(0.65, 1 - kuat * 0.12)

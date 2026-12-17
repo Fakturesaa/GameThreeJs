@@ -3,12 +3,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { catBodi } from './garasi.ts'
 import type { CuplikanMobil } from './jenis.ts'
 import type { PesertaBalap } from './balapan.ts'
+import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
 
 interface Paket extends CuplikanMobil { id: string; nama: string; cat: string; lap: number; cp: number; jarak: number }
 export interface LobiDaring { host: string; players: Array<{ id: string; nama: string }>; started: boolean }
 export class RuangDaring {
   private scene: THREE.Scene
-  private sumber: THREE.Group | null = null
+  private sumber = new Map<IdMobil, THREE.Group>()
   private kanal: EventSource | null = null
   private jauh = new Map<string, { paket: Paket; grup: THREE.Group }>()
   private sibuk = false
@@ -22,7 +23,9 @@ export class RuangDaring {
 
   async sambung(kode: string, nama: string, cat: string): Promise<void> {
     this.putus()
-    this.sumber ??= (await new GLTFLoader().loadAsync('/assets/car1.glb')).scene
+    await Promise.all(MOBIL.map(async item => {
+      if (!this.sumber.has(item.id)) this.sumber.set(item.id, (await new GLTFLoader().loadAsync(item.aset)).scene)
+    }))
     const res = await fetch('/online/join', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: kode.trim().toUpperCase(), nama, cat }), signal: AbortSignal.timeout(7000),
@@ -47,19 +50,23 @@ export class RuangDaring {
     if (!res.ok) throw new Error(data.error)
   }
   private terima(paket: Paket[]): void {
-    if (!this.sumber) return
+    if (!this.sumber.size) return
     const ids = new Set(paket.map(p => p.id))
     for (const [id, jauh] of this.jauh) if (!ids.has(id)) { this.hapus(jauh.grup); this.jauh.delete(id) }
     for (const p of paket) {
       if (p.id === this.id) continue
       let ada = this.jauh.get(p.id)
+      if (ada && dataMobil(ada.paket.mobil).id !== dataMobil(p.mobil).id) {
+        this.hapus(ada.grup); this.jauh.delete(p.id); ada = undefined
+      }
       if (!ada) {
-        const model = this.sumber.clone(true)
+        const item = dataMobil(p.mobil)
+        const model = this.sumber.get(item.id)!.clone(true)
         model.traverse(obj => {
           if (obj instanceof THREE.Mesh) obj.material = Array.isArray(obj.material) ? obj.material.map(m => m.clone()) : obj.material.clone()
         })
         const ukuran = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
-        model.scale.setScalar(1.9 / Math.max(0.001, Math.min(ukuran.x, ukuran.z)))
+        model.scale.setScalar(item.lebar / Math.max(0.001, Math.min(ukuran.x, ukuran.z)))
         model.rotation.y = Math.PI
         model.updateMatrixWorld(true)
         const box = new THREE.Box3().setFromObject(model)

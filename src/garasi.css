@@ -1,0 +1,1003 @@
+/* --------------------------------------------------------------------------
+   Garasi 3D — overlay HUD di atas kanvas WebGL game
+   -------------------------------------------------------------------------- */
+
+body.garasi-terbuka :is(#menu-awal, #lapisan-hud, #vignette, #kontrol-sentuh, #fitur-sesi, #fps-monitor, #tutorial-overlay) {
+  visibility: hidden !important;
+}
+
+#panel-garasi[hidden] {
+  display: none !important;
+}
+
+#panel-garasi {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--teks);
+  font-family: var(--font-hud);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#panel-garasi.tanpa-3d {
+  background: radial-gradient(ellipse at 50% 38%, #1a2433 0%, #0a0e15 55%, #05070b 100%);
+}
+
+.g3d-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.g3d-viewport.menggeser {
+  cursor: grabbing;
+}
+
+.g3d-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* --------------------------------- Atas ---------------------------------- */
+
+.g3d-atas {
+  position: absolute;
+  top: calc(18px + env(safe-area-inset-top));
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.g3d-identitas {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: rgba(8, 12, 18, 0.58);
+  border: 1px solid #ffffff16;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px #0005;
+}
+
+.g3d-eyebrow {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--aksen);
+}
+
+#mobil-aktif {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #eef2f8;
+  white-space: nowrap;
+}
+
+.g3d-kamera {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.62);
+  border: 1px solid #ffffff1c;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px #0005;
+}
+
+.g3d-kamera button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 7px 12px;
+  background: transparent;
+  color: #c6d2e2;
+  font: 600 10.5px var(--font-hud);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.g3d-kamera button:hover {
+  color: #fff;
+  background: #ffffff14;
+}
+
+.g3d-kamera button.aktif {
+  background: linear-gradient(135deg, #ffc552, #ffa62a);
+  color: #1c1205;
+  box-shadow: 0 3px 12px #ffa62a44;
+}
+
+.g3d-kamera .g3d-putar {
+  width: 32px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  margin-left: 2px;
+  border-left: 0;
+}
+
+.g3d-kamera .g3d-putar.aktif {
+  background: #3fd8ff24;
+  color: #7ee6ff;
+  box-shadow: inset 0 0 0 1px #3fd8ff66;
+}
+
+/* --------------------------------- Info ---------------------------------- */
+
+.g3d-info {
+  pointer-events: auto;
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  width: 330px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 16px 18px 15px;
+  border-radius: 14px;
+  border: 1px solid #ffffff1c;
+  border-left: 3px solid var(--aksen);
+  background: linear-gradient(160deg, rgba(10, 14, 21, 0.84), rgba(8, 11, 17, 0.68));
+  box-shadow: 0 18px 50px #0007;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  scrollbar-width: thin;
+  scrollbar-color: #ffb42e #1a2433;
+}
+
+.g3d-kategori {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--aksen);
+}
+
+.g3d-info h2 {
+  margin: 2px 0 0;
+  font-size: clamp(24px, 2.3vw, 31px);
+  line-height: 1.05;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.01em;
+}
+
+.g3d-ringkasan {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bcc9da;
+}
+
+.g3d-kelebihan {
+  margin: 8px 0 2px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.g3d-kelebihan li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #d9e2ee;
+}
+
+.g3d-kelebihan li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0.42em;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--aksen);
+  transform: rotate(45deg);
+}
+
+.g3d-spek {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.g3d-spek > div {
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #ffffff0a;
+  border: 1px solid #ffffff12;
+}
+
+.g3d-spek dt {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8fa0b6;
+}
+
+.g3d-spek dd {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: #f2f5fa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------ Navigasi mobil ---------------------------- */
+
+.g3d-bawah {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.g3d-nav {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.58);
+  border: 1px solid #ffffff1c;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px #0005;
+}
+
+.g3d-panah {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #ffffff30;
+  background: rgba(18, 24, 34, 0.86);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.g3d-panah:hover {
+  background: var(--aksen);
+  border-color: var(--aksen);
+  color: #1c1205;
+  transform: scale(1.05);
+}
+
+.g3d-panah:active {
+  transform: scale(0.94);
+}
+
+.g3d-titik {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.g3d-titik span {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ffffff38;
+  transition: width 0.2s, background 0.2s;
+}
+
+.g3d-titik span.aktif {
+  width: 20px;
+  background: var(--aksen);
+}
+
+.g3d-petunjuk {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #ffffff8f;
+  text-shadow: 0 1px 6px #000;
+  white-space: nowrap;
+}
+
+/* --------------------------------- Aksi ---------------------------------- */
+
+.g3d-aksi {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.g3d-gunakan,
+.g3d-sekunder {
+  pointer-events: auto;
+  appearance: none;
+  cursor: pointer;
+  font-family: var(--font-hud);
+  transition: transform 0.15s, filter 0.15s, background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.g3d-gunakan {
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffc552, #ff9b1e);
+  color: #1b1204;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 10px 30px #ff9b1e3d;
+}
+
+.g3d-gunakan:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.g3d-gunakan:active {
+  transform: translateY(1px);
+}
+
+.g3d-aksi-baris {
+  display: flex;
+  gap: 8px;
+}
+
+.g3d-sekunder {
+  flex: 1;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #ffffff26;
+  background: rgba(10, 14, 21, 0.74);
+  color: #e8eef7;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+.g3d-sekunder:hover {
+  border-color: var(--aksen);
+  color: var(--aksen);
+}
+
+#garasi-setelan[aria-expanded="true"] {
+  background: rgba(255, 180, 46, 0.18);
+  border-color: var(--aksen);
+  color: var(--aksen);
+}
+
+/* ------------------------------ Laci setelan ------------------------------ */
+
+.g3d-laci {
+  pointer-events: auto;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 146px;
+  width: min(352px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #ffffff1f;
+  background: linear-gradient(180deg, rgba(11, 15, 22, 0.96), rgba(8, 11, 17, 0.98));
+  box-shadow: -18px 18px 60px #0009;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: g3d-laci-masuk 0.22s ease-out;
+}
+
+.g3d-laci[hidden] {
+  display: none !important;
+}
+
+.g3d-laci-kepala {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid #ffffff14;
+}
+
+.g3d-laci-kepala small {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--aksen);
+}
+
+.g3d-laci-kepala strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.g3d-laci-tutup {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid #ffffff22;
+  background: #ffffff0a;
+  color: #e8eef7;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.g3d-laci-tutup:hover {
+  border-color: var(--aksen);
+  color: var(--aksen);
+}
+
+.g3d-laci-isi {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 15px 18px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: #ffb42e #1a2433;
+}
+
+.g3d-medan {
+  display: grid;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #9fb0c6;
+}
+
+.g3d-medan input:not([type=range]),
+.g3d-medan select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 11px;
+  border-radius: 8px;
+  border: 1px solid #ffffff2b;
+  background: #0c111a;
+  color: #fff;
+  font: 500 13px var(--font-hud);
+  letter-spacing: normal;
+  text-transform: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.g3d-medan input:not([type=range]):focus,
+.g3d-medan select:focus {
+  outline: none;
+  border-color: var(--aksen);
+  box-shadow: 0 0 0 2px #ffb42e33;
+}
+
+.g3d-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 10px;
+}
+
+.g3d-warna {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.g3d-warna legend {
+  padding: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #9fb0c6;
+}
+
+.g3d-warna .garasi-cat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.g3d-warna .swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #ffffff2e;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+}
+
+.g3d-warna .swatch:hover {
+  transform: scale(1.09);
+}
+
+.g3d-warna .swatch.aktif {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--aksen), 0 0 14px #ffb42e66;
+  transform: none;
+}
+
+.g3d-geser {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.g3d-geser output {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--aksen);
+}
+
+.g3d-geser input[type=range] {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--aksen);
+  cursor: pointer;
+}
+
+.g3d-catatan {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #8295ac;
+}
+
+.g3d-catatan b {
+  color: #d7e0ec;
+  font-weight: 600;
+}
+
+/* ------------------------------- Overlay muat ----------------------------- */
+
+.g3d-muat {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 45%, rgba(9, 13, 20, 0.6), rgba(4, 6, 10, 0.9));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.g3d-muat[hidden] {
+  display: none !important;
+}
+
+.g3d-muat-kartu {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 260px;
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 22px 28px;
+  border-radius: 16px;
+  border: 1px solid #ffffff1f;
+  background: rgba(10, 14, 21, 0.88);
+  box-shadow: 0 20px 60px #0008;
+  text-align: center;
+}
+
+.g3d-muat-putar {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  border: 3px solid #ffffff1f;
+  border-top-color: var(--aksen);
+  animation: g3d-putar 0.9s linear infinite;
+}
+
+.g3d-muat-kartu strong {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: #fff;
+}
+
+.g3d-muat-kartu small {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #9fb0c6;
+}
+
+#panel-garasi.gagal-muat .g3d-muat-putar {
+  border-top-color: #ff6a6a;
+  animation: none;
+}
+
+#panel-garasi.tanpa-3d .g3d-muat {
+  display: none !important;
+}
+
+/* ------------------------------- Animasi --------------------------------- */
+
+@keyframes g3d-putar {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes g3d-laci-masuk {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes g3d-laci-naik {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+
+.g3d-hud button:focus-visible,
+.g3d-hud input:focus-visible,
+.g3d-hud select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ----------------------------- Layar sedang ------------------------------- */
+
+@media (max-width: 900px) {
+  .g3d-info {
+    width: 282px;
+    padding: 13px 15px;
+  }
+  .g3d-info h2 {
+    font-size: 25px;
+  }
+  .g3d-kelebihan li {
+    font-size: 11px;
+  }
+  .g3d-aksi {
+    width: 190px;
+  }
+  .g3d-panah {
+    width: 40px;
+    height: 40px;
+  }
+  .g3d-petunjuk {
+    display: none;
+  }
+}
+
+/* ------------------------------ Mobile potret ----------------------------- */
+
+@media (max-width: 760px) {
+  .g3d-atas {
+    top: calc(10px + env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .g3d-identitas {
+    align-self: flex-start;
+    padding: 6px 10px;
+  }
+  .g3d-kamera {
+    align-self: stretch;
+    max-width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 4px;
+    scrollbar-width: none;
+  }
+  .g3d-kamera::-webkit-scrollbar {
+    display: none;
+  }
+  .g3d-kamera button {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 7px 10px;
+    font-size: 10px;
+  }
+  .g3d-kamera .g3d-putar {
+    width: 32px;
+  }
+  .g3d-info {
+    left: 10px;
+    right: 10px;
+    bottom: calc(128px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 34vh;
+    padding: 11px 13px 12px;
+    border-radius: 12px;
+  }
+  .g3d-info h2 {
+    font-size: 22px;
+  }
+  .g3d-ringkasan {
+    margin-top: 2px;
+    font-size: 11.5px;
+  }
+  .g3d-kelebihan {
+    display: none;
+  }
+  .g3d-spek {
+    margin-top: 8px;
+    gap: 5px;
+  }
+  .g3d-spek > div {
+    padding: 5px 6px;
+  }
+  .g3d-spek dd {
+    font-size: 10px;
+  }
+  .g3d-bawah {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .g3d-nav {
+    gap: 8px;
+    padding: 4px 8px;
+  }
+  .g3d-panah {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+  .g3d-petunjuk {
+    display: none;
+  }
+  .g3d-aksi {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: auto;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .g3d-gunakan {
+    flex: 1;
+    height: 48px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .g3d-aksi-baris {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .g3d-sekunder {
+    flex: 0 0 auto;
+    height: 48px;
+    padding: 0 13px;
+    font-size: 10.5px;
+  }
+  .g3d-laci {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: min(64vh, 520px);
+    border-radius: 16px;
+    animation-name: g3d-laci-naik;
+  }
+  .g3d-laci-kepala {
+    padding: 12px 14px 10px;
+  }
+  .g3d-laci-isi {
+    padding: 12px 14px 16px;
+    gap: 12px;
+  }
+  .g3d-medan input:not([type=range]),
+  .g3d-medan select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .g3d-geser input[type=range] {
+    min-height: 36px;
+  }
+  .g3d-warna .swatch {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ---------------------- Mobile lanskap / layar pendek --------------------- */
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .g3d-atas {
+    top: calc(8px + env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .g3d-identitas {
+    align-self: flex-start;
+    padding: 5px 9px;
+  }
+  .g3d-eyebrow {
+    font-size: 8px;
+  }
+  #mobil-aktif {
+    font-size: 10.5px;
+  }
+  .g3d-kamera {
+    align-self: flex-start;
+    margin-left: auto;
+    max-width: calc(100vw - 200px);
+    overflow-x: auto;
+    padding: 3px;
+    gap: 2px;
+    scrollbar-width: none;
+  }
+  .g3d-kamera::-webkit-scrollbar {
+    display: none;
+  }
+  .g3d-kamera button {
+    flex: 0 0 auto;
+    min-height: 30px;
+    padding: 6px 8px;
+    font-size: 9.5px;
+  }
+  .g3d-kamera .g3d-putar {
+    width: 30px;
+  }
+  .g3d-info {
+    left: 10px;
+    right: auto;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: min(262px, 40vw);
+    max-height: calc(100vh - 66px);
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+  .g3d-info h2 {
+    font-size: 19px;
+  }
+  .g3d-ringkasan,
+  .g3d-kelebihan {
+    display: none;
+  }
+  .g3d-spek {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 6px;
+    gap: 4px;
+  }
+  .g3d-spek > div {
+    padding: 4px 6px;
+  }
+  .g3d-spek dd {
+    font-size: 9.5px;
+  }
+  .g3d-bawah {
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .g3d-nav {
+    gap: 6px;
+    padding: 3px 6px;
+  }
+  .g3d-panah {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+  }
+  .g3d-petunjuk {
+    display: none;
+  }
+  .g3d-aksi {
+    left: auto;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: min(190px, 30vw);
+    flex-direction: column;
+    gap: 6px;
+  }
+  .g3d-gunakan {
+    flex: 0 0 auto;
+    height: 40px;
+    font-size: 11.5px;
+  }
+  .g3d-aksi-baris {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .g3d-sekunder {
+    flex: 1;
+    height: 36px;
+    padding: 0 8px;
+    font-size: 9.5px;
+  }
+  .g3d-laci {
+    top: 8px;
+    left: auto;
+    right: 8px;
+    bottom: 8px;
+    width: min(320px, 46vw);
+    max-height: none;
+    border-radius: 14px;
+    animation-name: g3d-laci-masuk;
+  }
+  .g3d-laci-kepala {
+    padding: 10px 14px 8px;
+  }
+  .g3d-laci-kepala strong {
+    font-size: 16px;
+  }
+  .g3d-laci-isi {
+    padding: 10px 14px 14px;
+    gap: 10px;
+  }
+  .g3d-medan input:not([type=range]),
+  .g3d-medan select {
+    padding: 8px 9px;
+    font-size: 13px;
+    min-height: 38px;
+  }
+  .g3d-warna .swatch {
+    width: 30px;
+    height: 30px;
+  }
+  .g3d-catatan {
+    display: none;
+  }
+}

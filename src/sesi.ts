@@ -30,6 +30,7 @@ const teks = (id: string, value: string) => { const target = el(id); if (target.
 
 export function pasangSesi(opsi: {
   scene: THREE.Scene; mobil: KontrolMobil; kamera: THREE.PerspectiveCamera
+  renderer?: THREE.WebGLRenderer
   peta: () => Peta; lintasan: () => Lintasan; jalur: () => HasilJalur
   pilihPeta: (peta: Peta) => Promise<void>
 }) {
@@ -88,7 +89,7 @@ export function pasangSesi(opsi: {
   const garasi = pasangGarasi(document.querySelector<HTMLElement>('.menu-actions')!, spek => {
     mobil.terapkanSpek(spek)
     garasi.terapkanTampilan(document.querySelector<HTMLElement>('.menu-car')!)
-  })
+  }, { renderer: opsi.renderer })
   mobil.terapkanSpek(garasi.spek())
   const audio = document.createElement('label')
   audio.textContent = 'Volume mesin'
@@ -332,6 +333,9 @@ export function pasangSesi(opsi: {
       teks('target-sesi', mode === 'drift' ? 'Target ' + status.target.toLocaleString() + ' poin' : 'Lewati gerbang kuning sesuai urutan')
       el('peringkat-sesi').hidden = !['lawan', 'daring'].includes(mode)
       teks('pesan-sesi', status.hitung > 0 && !menunggu ? String(Math.ceil(status.hitung)) : mode === 'daring' && daring.pesan ? daring.pesan : '')
+    },
+    gambarGarasi(dt: number): boolean {
+      return garasi.render(dt)
     },
   }
 }

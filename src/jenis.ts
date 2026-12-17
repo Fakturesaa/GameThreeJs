@@ -7,6 +7,7 @@ export type ModeKamera = keyof typeof NAMA_KAMERA
 export const MODE_KAMERA = Object.keys(NAMA_KAMERA) as ModeKamera[]
 
 export interface SpekGarasi {
+  mobil: import('./katalogMobil.ts').IdMobil
   nama: string
   cat: string
   mesin: 'standar' | 'sport' | 'turbo'
@@ -18,6 +19,7 @@ export interface SpekGarasi {
 }
 
 export interface CuplikanMobil {
+  mobil?: import('./katalogMobil.ts').IdMobil
   x: number
   y: number
   z: number

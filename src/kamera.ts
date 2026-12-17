@@ -4,31 +4,42 @@ import type { InputStik } from './stik.ts'
 
 const { clamp, damp } = THREE.MathUtils
 
+type SumberModel = () => { model: THREE.Group; lebar: number }
+
 export function pasangKameraPemain(
   kanvas: HTMLCanvasElement,
-  model: THREE.Group,
-  lebar: number,
+  ambilModel: SumberModel,
   modeAktif: () => ModeKamera | null,
 ) {
-  const setir = model.getObjectByName('9_low001_salon004_0')
+  let modelTerdikat: THREE.Group | null = null
+  let lebarTerdikat = -1
+  let setir: THREE.Object3D | null = null
+  const sumbuSetir = new THREE.Vector3(0, 1, .43).normalize()
   // Sasis sudah turun mengikuti titik kontak ban. Ukur dari poros setir
   // di ruang dunia agar tinggi kursi tetap relatif terhadap kabin.
   const mata = new THREE.Vector3()
-  if (setir) {
-    setir.getWorldPosition(mata)
-    mata.add(new THREE.Vector3(0, .166, .235).multiplyScalar(lebar))
-    model.worldToLocal(mata)
-  } else {
-    mata.set(.192, .654, .124).multiplyScalar(lebar)
-    model.parent?.localToWorld(mata)
-    model.worldToLocal(mata)
-  }
-  const sumbuSetir = new THREE.Vector3(0, 1, .43).normalize()
-  const kaca: THREE.Mesh[] = []
-  model.traverse(obj => {
-    if (obj instanceof THREE.Mesh && /^(LobSteklo|DverSteklo|BokSteko|ZadSteklo)/i.test(obj.name)) kaca.push(obj)
-  })
+  let kaca: THREE.Mesh[] = []
   let mode: ModeKamera | null = null
+
+  function ikat(m: THREE.Group, l: number) {
+    modelTerdikat = m
+    lebarTerdikat = l
+    setir = m.getObjectByName('9_low001_salon004_0') ?? null
+    if (setir) {
+      setir.getWorldPosition(mata)
+      mata.add(new THREE.Vector3(0, .166, .235).multiplyScalar(l))
+      m.worldToLocal(mata)
+    } else {
+      mata.set(.192, .654, .124).multiplyScalar(l)
+      m.parent?.localToWorld(mata)
+      m.worldToLocal(mata)
+    }
+    kaca = []
+    m.traverse(obj => {
+      if (obj instanceof THREE.Mesh && /^(LobSteklo|DverSteklo|BokSteko|ZadSteklo)/i.test(obj.name)) kaca.push(obj)
+    })
+    for (const mesh of kaca) mesh.visible = mode !== 'interior'
+  }
   let arah = 0, elevasi = 0, jarak = 1
   let yaw = 0, pitch = 0, zoom = 1
   let jari: number | null = null
@@ -82,6 +93,8 @@ export function pasangKameraPemain(
     posisi: THREE.Vector3, rotasi: number, kemudi: number, dt: number, stik: InputStik,
     laju = 0, arahGerak = rotasi,
   ) {
+    const sumber = ambilModel()
+    if (sumber.model !== modelTerdikat || sumber.lebar !== lebarTerdikat) ikat(sumber.model, sumber.lebar)
     if (setir) setir.quaternion.setFromAxisAngle(sumbuSetir, kemudi * 5.4)
     if (mode !== pilihan) {
       const kabin = pilihan === 'interior'
@@ -115,7 +128,7 @@ export function pasangKameraPemain(
       lajuLalu = laju; arahLalu = arahGerak
 
       // Gerak kepala terbatas beberapa sentimeter. Horizon tidak mengikuti seluruh roll bodi.
-      model.localToWorld(kamera.position.copy(mata))
+      sumber.model.localToWorld(kamera.position.copy(mata))
       const sisi = .034 * bebanSamping, maju = .042 * bebanDepan
       kamera.position.x += Math.cos(rotasi) * sisi - Math.sin(rotasi) * maju
       kamera.position.z -= Math.sin(rotasi) * sisi + Math.cos(rotasi) * maju
@@ -124,11 +137,11 @@ export function pasangKameraPemain(
         -.012 * bebanSamping, 'YXZ')
     } else {
       zoom = damp(zoom, jarak, 10, dt)
-      const radius = lebar * Math.max(3.25, 3.15 / kamera.aspect) * zoom
+      const radius = sumber.lebar * Math.max(3.25, 3.15 / kamera.aspect) * zoom
       const sudut = rotasi - yaw
       const datar = radius * Math.cos(.29 + pitch)
       fokus.copy(posisi)
-      fokus.y += lebar * .38
+      fokus.y += sumber.lebar * .38
       kamera.position.set(Math.sin(sudut) * datar, radius * Math.sin(.29 + pitch), Math.cos(sudut) * datar).add(fokus)
       kamera.lookAt(fokus)
     }

@@ -82,6 +82,7 @@ const server = createServer(async (req, res) => {
         if (!keys.every(k => Number.isFinite(data[k]) && Math.abs(data[k]) < 1e6)) return send(res, 400, { error: 'Posisi tidak valid.' })
         p.seen = Date.now()
         p.state = Object.fromEntries(keys.map(k => [k, data[k]]))
+        p.state.mobil = data.mobil === 'venturi' ? 'venturi' : '180sx'
         if (room.started && Date.now() >= room.at && data.lap >= 3 && !room.winner) {
           room.winner = { id: p.id, nama: p.nama }
           members(room).forEach(x => event(x, 'finish', room.winner))
