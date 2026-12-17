@@ -6,7 +6,7 @@ import { bacaStik, type InputStik } from './stik.ts'
 import { tingkatkanKualitasTekstur } from './world.ts'
 import { AsapBan, JejakBan } from './efek.ts'
 import { siapkanVisual } from './visualMobil.ts'
-import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
+import { MOBIL, dataMobil } from './katalogMobil.ts'
 import { catBodi, SPEK_AWAL } from './garasi.ts'
 import { langkahGigi, SuaraMesin, type KotakGigi } from './mesin.ts'
 import { MODE_KAMERA, type CuplikanMobil, type ModeKamera, type SpekGarasi } from './jenis.ts'
@@ -140,33 +140,17 @@ export async function setupMobil(
 ): Promise<KontrolMobil> {
   const loader = new GLTFLoader(opsi.manajer)
   // Preload both cars once; switching never leaves the player with a partial model.
-  const visuals = await Promise.all(MOBIL.map(async item => ({
-    id: item.id, ...siapkanVisual((await loader.loadAsync(item.aset)).scene, item.id),
-  })))
+  const visuals = await Promise.all(MOBIL.map(async item => {
+    const visual = siapkanVisual((await loader.loadAsync(item.aset)).scene, item.id)
+    const backfire = pasangBackfire(visual.modelMobil, item.lebar)
+    return { id: item.id, ...visual, backfire }
+  }))
   let aktifMobil = SPEK_AWAL.mobil
   let { modelMobil, sasis, rig, tapak, radiusTabrakan, sumbuTabrakan,
     yDasarBodi, lampuRem, tinggiSasisAwal } = visuals.find(v => v.id === aktifMobil)!
   let bukaanGas = 0
 
-  // Backfire dibuat malas per mobil agar selalu menempel pada model aktif.
-  const backfires = new Map<IdMobil, ReturnType<typeof pasangBackfire>>()
-  function backfireAktif(): ReturnType<typeof pasangBackfire> {
-    let b = backfires.get(aktifMobil)
-    if (!b) {
-      const visual = visuals.find(v => v.id === aktifMobil)!
-      b = pasangBackfire(visual.modelMobil, dataMobil(aktifMobil).lebar)
-      backfires.set(aktifMobil, b)
-    }
-    return b
-  }
-  const backfire = {
-    reset(): void {
-      for (const b of backfires.values()) b.reset()
-    },
-    update(dt: number, rpm: number, beban: number, gigi: number): boolean {
-      return backfireAktif().update(dt, rpm, beban, gigi)
-    },
-  }
+  let backfire = visuals.find(v => v.id === aktifMobil)!.backfire
   const spekAwal: SpekGarasi = { ...SPEK_AWAL }
   catBodi(modelMobil, spekAwal.cat)
   const mobil = new THREE.Group()
@@ -307,6 +291,7 @@ export async function setupMobil(
     dataDrift.kombinasi = 1
     kotakGigi.indeks = 1
     kotakGigi.rpm = 880
+    kotakGigi.potongLimiter = kotakGigi.pemulihanLimiter = 0
     dataDrift.gigi = 1
     dataDrift.namaGigi = '1'
     dataDrift.rpm = 880
@@ -353,7 +338,7 @@ export async function setupMobil(
     if (spek.mobil !== aktifMobil) {
       mobil.remove(sasis)
       ;({ modelMobil, sasis, rig, tapak, radiusTabrakan, sumbuTabrakan,
-        yDasarBodi, lampuRem, tinggiSasisAwal } = visuals.find(v => v.id === spek.mobil)!)
+        yDasarBodi, lampuRem, tinggiSasisAwal, backfire } = visuals.find(v => v.id === spek.mobil)!)
       aktifMobil = spek.mobil
       mobil.userData.mobil = aktifMobil
       mobil.add(sasis)
@@ -909,15 +894,14 @@ export async function setupMobil(
       }
       const bebanMesin = modeSinematik ? .78 : bukaanGas
       const diKabin = spek.kamera === 'interior'
-      if (backfire.update(dt, dataDrift.rpm, bebanMesin, dataDrift.namaGigi === 'R' ? 0 : dataDrift.gigi, limiter)) {
+      const potongBahanBakar = limiter && (kotakGigi.potongLimiter ?? 0) > 0
+      if (backfire.update(dt, dataDrift.rpm, bebanMesin, dataDrift.namaGigi === 'R' ? 0 : dataDrift.gigi, limiter, potongBahanBakar)) {
         suaraMesin.letup(diKabin)
       }
-      suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin, limiter)
+      suaraMesin.perbarui(dataDrift.rpm, bebanMesin, diKabin, potongBahanBakar, limiter)
       dataDrift.sinematik = modeSinematik
 
-      // Asap tebal dari kedua roda belakang: hanya saat mobil bergerak
-      // (ada slip/drift) atau saat burnout (W+Spasi) walau mobil diam.
-      const bolehAsap = modeSinematik || limiter || lajuNyata > 0.5
+      const bolehAsap = !rem && (modeSinematik || lajuNyata > 0.5)
       const lajuAsap = bolehAsap && intensitasSlip > 0.08
         ? 44 * intensitasSlip + (modeSinematik ? 10 : 6)
         : 0

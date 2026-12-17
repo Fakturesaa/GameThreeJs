@@ -27,6 +27,32 @@ export function siapkanVisual(modelMobil: THREE.Group, id: IdMobil) {
       }
     }
   })
+  if (id === 'venturi') {
+    // Aset eksterior tidak memiliki dasbor atau setir di dalam kaca.
+    const kabin = new THREE.Group()
+    kabin.name = 'Kabin_Pengemudi'
+    kabin.position.set(-.34, 1.055, .27)
+    const trim = new THREE.MeshStandardMaterial({ color: 0x22262d, roughness: .94 })
+    const dasbor = new THREE.Mesh(new THREE.BoxGeometry(1.43, .105, .38), trim)
+    dasbor.position.set(.34, -.225, -.60)
+    kabin.add(dasbor)
+    const setir = new THREE.Group()
+    setir.name = 'Setir_Pengemudi'
+    setir.position.set(0, -.172, -.345)
+    setir.rotation.x = -.25
+    setir.add(new THREE.Mesh(new THREE.TorusGeometry(.158, .017, 10, 32), trim))
+    const tengah = new THREE.Mesh(new THREE.BoxGeometry(.105, .078, .04), trim)
+    setir.add(tengah)
+    for (const sudut of [Math.PI / 2, -Math.PI / 6, -5 * Math.PI / 6]) {
+      const palang = new THREE.Mesh(new THREE.BoxGeometry(.030, .126, .026), trim)
+      palang.position.set(-Math.sin(sudut) * .084, Math.cos(sudut) * .084, 0)
+      palang.rotation.z = sudut
+      setir.add(palang)
+    }
+    kabin.add(setir)
+    modelMobil.attach(kabin)
+    kabin.visible = false
+  }
   const sasis = new THREE.Group()
   sasis.name = `Sasis_${id}`
   sasis.add(modelMobil)
