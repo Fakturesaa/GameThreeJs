@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Drift Arena</title>
   <link rel="stylesheet" href="/src/style.css">
   <style>
@@ -553,14 +553,14 @@
 
   <div id="kontrol-sentuh">
     <div class="grup grup-kiri">
-      <button data-kunci="a">←</button>
-      <button data-kunci="w">↑</button>
-      <button data-kunci="d">→</button>
+      <button data-kunci="r" class="reset-sentuh" aria-label="Kembalikan mobil ke lintasan">RESET</button>
+      <button data-kunci="a" aria-label="Belok kiri">←</button>
+      <button data-kunci="d" aria-label="Belok kanan">→</button>
     </div>
     <div class="grup grup-kanan">
-      <button data-kunci="s" class="utama">↓</button>
-      <button data-kunci=" ">BRK</button>
-      <button data-kunci="r">RST</button>
+      <button data-kunci=" " class="drift-sentuh" aria-label="Rem tangan untuk drift">DRIFT</button>
+      <button data-kunci="s" aria-label="Rem atau mundur">REM</button>
+      <button data-kunci="w" class="utama" aria-label="Gas">GAS</button>
     </div>
   </div>
 
