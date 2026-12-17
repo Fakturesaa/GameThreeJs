@@ -795,7 +795,11 @@ export async function setupMobil(
     aturPenanganReset(fn): void { penanganReset = fn },
     aturIzinSinematik(boleh): void { demoTersedia = boleh },
     snapshot(): CuplikanMobil { return { x: posX, y: tinggiMobil, z: posZ, rot: rotasiY, kmh: dataDrift.kecepatan } },
-    dorong(x, z, kuat): void { posX += x * kuat; posZ += z * kuat; kecepatanManual *= 0.98 },
+    dorong(x, z, kuat): void {
+      posX += x * kuat; posZ += z * kuat
+      kecepatanManual *= Math.max(0.65, 1 - kuat * 0.12)
+      mobil.position.set(posX, tinggiMobil, posZ)
+    },
     grup: mobil,
     setVolume(volume): void { suaraMesin.volume = THREE.MathUtils.clamp(volume, 0, 1) },
 

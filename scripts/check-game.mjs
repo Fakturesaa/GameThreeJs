@@ -5,8 +5,22 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { buatLintasan, cariPermukaanJalan } from '../src/lintasan.ts'
 import { susunJalur, buatGerbang, silangGerbang } from '../src/jalur.ts'
 import { Balapan } from '../src/balapan.ts'
-import { Armada } from '../src/lawan.ts'
+import { registerHooks } from 'node:module'
+import { kontakMobil } from '../src/kontakMobil.ts'
+import { posisiGrid } from '../src/gridStart.ts'
 import { langkahGigi } from '../src/mesin.ts'
+
+// Physics tests do not need the browser-only Draco worker or visual model.
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith('/src/modelLawan.ts')) return {
+      format: 'module', shortCircuit: true,
+      source: "import { Group } from 'three'; export async function buatMobilLawan() { return new Group() }",
+    }
+    return nextLoad(url, context)
+  },
+})
+const { Armada } = await import('../src/lawan.ts')
 
 globalThis.self = globalThis
 const storage = new Map()
@@ -52,6 +66,16 @@ for (let lap = 0; lap < 3; lap++) {
 assert(result.selesai)
 assert.equal(result.lap, 3)
 assert(result.waktuTerbaik > 130 && result.waktuTerbaik < 135)
+race.mulai('lawan', start.x, start.z, 0)
+for (let lap = 0; lap < 5; lap++) {
+  for (let i = 1; i <= route.titik.length; i++) result = step(0.07, route.titik[i % route.titik.length])
+  assert.equal(result.selesai, lap === 4)
+  assert.equal(result.lapTotal, 5)
+}
+assert.equal(result.pesan, 'KAMU MENANG')
+race.mulai('lawan', start.x, start.z, 0)
+assert(!step(0.1, start, false, [{ nama: 'NORD', lap: 4, cp: 0, jarak: 0 }]).selesai)
+assert.equal(step(0.1, start, false, [{ nama: 'NORD', lap: 5, cp: 0, jarak: 0 }]).pesan, 'NORD MENANG')
 race.mulai('manual', start.x, start.z)
 assert.equal(step(20).waktuSesi, 0)
 assert.equal(scene.getObjectByName('Gerbang').visible, false)
@@ -70,18 +94,45 @@ assert.equal(gear.indeks, 2)
 assert.equal(langkahGigi(gear, 0.05, -3, false, false, false, false, 55).nama, 'R')
 
 const ai = new Armada()
-await ai.siapkan(scene, 3, route)
+await ai.siapkan(scene, 3, route, track)
 assert.equal(ai.titik().length, 3)
+const grid = [...ai.titik(), posisiGrid(track, route, 3)]
+for (const [slot, p] of grid.entries()) {
+  const dx = p.x - track.posisiAwal.x, dz = p.z - track.posisiAwal.z
+  assert(Math.abs(dx * track.arahAwal.x + dz * track.arahAwal.z - (-1.45 - slot * 7)) < 0.01)
+  assert(Math.abs(-dx * track.arahAwal.z + dz * track.arahAwal.x - (slot % 2 === 0 ? -2.9 : 2.9)) < 0.01)
+}
+const beforeLaunch = ai.titik()
+ai.perbarui(1 / 60, route, gates, start, false)
+for (const [i, p] of ai.titik().entries()) assert(Math.hypot(p.x - beforeLaunch[i].x, p.z - beforeLaunch[i].z) < 0.1, 'No snap away from grid on launch')
+for (let i = 0; i < grid.length; i++) for (let j = i + 1; j < grid.length; j++) {
+  assert(Math.hypot(grid[i].x - grid[j].x, grid[i].z - grid[j].z) > 6)
+}
+// Front, side, rotated and exactly coincident bodies must separate completely.
+for (const body of [{ x: 0, z: 4, rot: 0 }, { x: 1.5, z: 0, rot: 0 }, { x: 0, z: 0, rot: 1.2 }]) {
+  const obstacle = { x: 0, z: 0, rot: 0 }
+  const hit = kontakMobil(body, obstacle)
+  assert(hit)
+  assert.equal(kontakMobil({ ...body, x: body.x + hit.x * (hit.dalam + 0.01), z: body.z + hit.z * (hit.dalam + 0.01) }, obstacle), null)
+}
+const touching = { ...ai.titik()[0], rot: 0 }
+let pushed = 0
+ai.dorongPemain(touching, (x, z, force) => { touching.x += x * force; touching.z += z * force; pushed++ })
+assert(pushed > 0)
+ai.dorongPemain(touching, () => assert.fail('Body remains overlapping after resolution'))
 const frozen = ai.titik()
 ai.perbarui(2, route, gates, start, true)
 assert.deepEqual(ai.titik(), frozen)
 let racers
+let raceSeconds = 0
 for (let i = 0; i < 16000; i++) {
+  raceSeconds += 0.05
   racers = ai.perbarui(0.05, route, gates, { x: 9999, z: 9999 }, false)
   if (i % 100 === 0) for (const p of ai.titik()) assert(cariPermukaanJalan(track, p.x, p.z, 0.1))
-  if (racers.every(p => p.lap === 3)) break
+  if (racers.every(p => p.lap === 5)) break
 }
-assert(racers.every(p => p.lap === 3), JSON.stringify(racers))
+assert(racers.every(p => p.lap === 5), JSON.stringify(racers))
+assert(raceSeconds < 600, 'Hard AI should average over 120 km/h across five laps')
 ai.bersihkan(scene)
 assert.equal(ai.titik().length, 0)
-console.log('PASS: route 4 km, ordered checkpoints, 3 laps, pause, Free Drive, Drift Challenge, gearbox, AI 3 laps and cleanup.')
+console.log('PASS: route 4 km, checkpoints, Time Attack 3 laps, AI race 5 laps, win/loss, safe grid, body collisions, Hard pace, pause, Free Drive, Drift Challenge, gearbox and cleanup.')
