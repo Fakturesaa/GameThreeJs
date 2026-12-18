@@ -33,6 +33,17 @@ export function pasangKameraPemain(
     kabinVenturi = m.getObjectByName('Kabin_Pengemudi') ?? null
     setir = m.getObjectByName(kabinVenturi ? 'Setir_Pengemudi' : '9_low001_salon004_0') ?? null
     if (kabinVenturi) {
+      // Bodi GLB hanya punya sisi luar. Lapisi sisi dalam tanpa menutup kaca
+      // atau mengubah material cat yang dipakai kamera luar.
+      const bodi = m.getObjectByName('Venturi_Body')
+      if (bodi instanceof THREE.Mesh && !kabinVenturi.getObjectByName('Lapisan_Kabin')) {
+        const lapisan = new THREE.Mesh(bodi.geometry, new THREE.MeshStandardMaterial({
+          name: 'Venturi_InteriorTrim', color: 0x30343b, roughness: .92, side: THREE.BackSide,
+        }))
+        lapisan.name = 'Lapisan_Kabin'
+        bodi.add(lapisan)
+        kabinVenturi.attach(lapisan)
+      }
       kabinVenturi.getWorldPosition(mata)
       m.worldToLocal(mata)
       kabinVenturi.visible = mode === 'interior'
