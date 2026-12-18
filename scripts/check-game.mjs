@@ -94,7 +94,7 @@ assert.equal(gear.indeks, 2)
 assert.equal(langkahGigi(gear, 0.05, -3, false, false, false, false, 55).nama, 'R')
 
 const ai = new Armada()
-await ai.siapkan(scene, 3, route, track)
+await ai.siapkan(scene, 3, route, track, 7)
 assert.equal(ai.titik().length, 3)
 const grid = [...ai.titik(), posisiGrid(track, route, 3)]
 for (const [slot, p] of grid.entries()) {

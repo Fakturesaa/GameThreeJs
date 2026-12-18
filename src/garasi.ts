@@ -1,3 +1,4 @@
+import { PART, komponenMobil, HARGA_MOBIL, beliMobil, beliUpgrade, dompet, formatUang, type Komponen } from './ekonomi.ts'
 import * as THREE from 'three'
 import { MODE_KAMERA, NAMA_KAMERA, type ModeKamera, type SpekGarasi } from './jenis.ts'
 import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
@@ -131,6 +132,7 @@ export function pasangGarasi(
   onUbah: (spek: SpekGarasi) => void,
   opsi: OpsiGarasi = {},
 ): PengendaliGarasi {
+  dompet() // Migrasikan mobil aktif sebelum pembelian pertama.
   let spek = muatSpek()
   const profil = new Map<IdMobil, SpekGarasi>()
   function muatProfil(): void {
@@ -170,6 +172,7 @@ export function pasangGarasi(
       <header class="g3d-atas">
         <div class="g3d-identitas">
           <span class="g3d-eyebrow">GARASI / KOLEKSI</span>
+          <span id="saldo-garasi" aria-live="polite"></span>
           <strong id="mobil-aktif" aria-live="polite"></strong>
         </div>
         <div class="g3d-kamera" role="group" aria-label="Sudut pandang kamera">
@@ -202,17 +205,29 @@ export function pasangGarasi(
       <div class="g3d-aksi">
         <button type="submit" form="form-garasi" class="g3d-gunakan" id="garasi-gunakan"><span>GUNAKAN MOBIL</span></button>
         <div class="g3d-aksi-baris">
-          <button type="button" class="g3d-sekunder" id="garasi-setelan" aria-expanded="false" aria-controls="form-garasi">SETELAN</button>
+          <button type="button" class="g3d-sekunder" id="garasi-setelan" aria-expanded="false" aria-controls="form-garasi">SETELAN &amp; UPGRADE</button>
           <button type="button" class="g3d-sekunder g3d-tutup" id="garasi-tutup">KEMBALI</button>
         </div>
       </div>
 
       <form class="g3d-laci" id="form-garasi" aria-label="Setelan mobil" hidden>
         <div class="g3d-laci-kepala">
-          <div><small>SETELAN MOBIL</small><strong>Kustomisasi</strong></div>
+          <div><small id="bengkel-mobil"></small><strong>Bengkel performa</strong></div>
           <button type="button" class="g3d-laci-tutup" id="garasi-laci-tutup" aria-label="Tutup setelan">&#10005;</button>
         </div>
         <div class="g3d-laci-isi">
+          <section class="g3d-upgrade" aria-label="Upgrade performa">
+            <header><strong>Pilih komponen</strong><small id="saldo-upgrade" aria-live="polite"></small></header>
+            <div class="bengkel-rak" role="group" aria-label="Komponen upgrade">
+              ${komponenMobil.map(k => `<button type="button" data-part="${k}"><b>${PART[k].nama}</b><span class="bengkel-tingkat" aria-hidden="true">${'<i></i>'.repeat(PART[k].biaya.length)}</span></button>`).join('')}
+            </div>
+            <div class="bengkel-detail">
+              <small id="bengkel-tahap"></small><strong id="bengkel-stat"></strong>
+              <div id="bengkel-nilai"></div>
+              <button type="button" id="bengkel-beli"></button>
+              <small id="bengkel-status" role="status"></small>
+            </div>
+          </section>
           <label class="g3d-medan">Nama pembalap<input id="garasi-nama" maxlength="16" autocomplete="off" /></label>
 
           <fieldset class="g3d-warna"><legend>Warna cat</legend><div class="garasi-cat" id="garasi-cat"></div></fieldset>
@@ -288,10 +303,41 @@ export function pasangGarasi(
   const elSayapNilai = q<HTMLOutputElement>('#garasi-sayap-nilai')
   const elTinggiNilai = q<HTMLOutputElement>('#garasi-tinggi-nilai')
   const elMobilAktif = q<HTMLElement>('#mobil-aktif')
+  let pilihan: Komponen = 'mesin'
+  let membeli = false
+  const beli = q<HTMLButtonElement>('#bengkel-beli')
+  const statusBengkel = q<HTMLElement>('#bengkel-status')
 
   /* ------------------------------- Render info ------------------------------ */
   function perbaruiInfo(): void {
     const item = dataMobil(spek.mobil)
+    const data = dompet()
+    const upgrade = data.koleksi[item.id]
+    const saldo = formatUang(data.uang) + '  /  ' + data.bintang + ' bintang'
+    q('#saldo-garasi').textContent = saldo
+    q('#saldo-upgrade').textContent = formatUang(data.uang)
+    q('#bengkel-mobil').textContent = item.nama
+    const gunakan = q<HTMLButtonElement>('#garasi-gunakan')
+    gunakan.disabled = !upgrade && data.uang < HARGA_MOBIL[item.id]
+    gunakan.querySelector('span')!.textContent = upgrade ? 'GUNAKAN MOBIL' : 'BELI MOBIL · ' + formatUang(HARGA_MOBIL[item.id])
+    for (const k of komponenMobil) {
+      const tombol = q<HTMLButtonElement>(`[data-part="${k}"]`)
+      const tingkat = upgrade?.[k] ?? 0
+      tombol.setAttribute('aria-pressed', String(k === pilihan))
+      tombol.setAttribute('aria-label', `${PART[k].nama}, tingkat ${tingkat} dari ${PART[k].biaya.length}`)
+      tombol.querySelectorAll('i').forEach((bar, i) => bar.classList.toggle('terisi', i < tingkat))
+    }
+    const part = PART[pilihan]
+    const tingkat = upgrade?.[pilihan] ?? 0
+    const harga = part.biaya[tingkat]
+    const nilai = (lv: number) => pilihan === 'mesin' ? (TOP_SPEED[spek.mesin] + lv * part.bonus) + part.unit : '+' + lv * part.bonus + part.unit
+    q('#bengkel-tahap').textContent = part.nama + ' · Tingkat ' + tingkat + '/' + part.biaya.length
+    q('#bengkel-stat').textContent = part.stat
+    q('#bengkel-nilai').textContent = harga === undefined ? nilai(tingkat) : nilai(tingkat) + ' → ' + nilai(tingkat + 1)
+    beli.dataset.tingkat = String(tingkat)
+    beli.disabled = membeli || !upgrade || harga === undefined || harga > data.uang
+    beli.textContent = !upgrade ? 'Beli mobil ini dahulu' : harga === undefined ? 'Tingkat maksimum' : 'Pasang · ' + formatUang(harga)
+    beli.title = harga > data.uang ? 'Kurang ' + formatUang(harga - data.uang) : ''
     elKategori.textContent = item.kategori
     elNama.textContent = item.nama
     elRingkasan.textContent = item.ringkasan
@@ -301,9 +347,9 @@ export function pasangGarasi(
       return li
     }))
     const baris: Array<[string, string]> = [
-      ['Mesin', `${LABEL_MESIN[spek.mesin]} · ${TOP_SPEED[spek.mesin]} km/j`],
+      ['Mesin', `${LABEL_MESIN[spek.mesin]} · ${TOP_SPEED[spek.mesin] + PART.mesin.bonus * (upgrade?.mesin ?? 0)} km/j`],
       ['Transmisi', LABEL_TRANSMISI[spek.transmisi]],
-      ['Ban', LABEL_BAN[spek.ban]],
+      ['Ban', LABEL_BAN[spek.ban] + ' · +' + (PART.ban.bonus * (upgrade?.ban ?? 0)) + '% grip'],
       ['Sayap', `${Math.round(spek.sayap * 100)}%`],
       ['Kaki-kaki', `${Math.round(spek.tinggi * 100)}%`],
       ['Kamera', LABEL_KAMERA[spek.kamera]],
@@ -319,7 +365,9 @@ export function pasangGarasi(
     }))
     elSayapNilai.textContent = `${Math.round(spek.sayap * 100)}%`
     elTinggiNilai.textContent = `${Math.round(spek.tinggi * 100)}%`
-    elMobilAktif.textContent = 'Dipilih: ' + item.nama
+    elMobilAktif.textContent = upgrade ? 'Dimiliki · ' + item.nama : data.uang < HARGA_MOBIL[item.id]
+      ? 'Kurang ' + formatUang(HARGA_MOBIL[item.id] - data.uang)
+      : 'Tersedia untuk dibeli'
     elTitik.replaceChildren(...MOBIL.map((m) => {
       const titik = document.createElement('span')
       titik.classList.toggle('aktif', m.id === spek.mobil)
@@ -341,7 +389,7 @@ export function pasangGarasi(
         spek = { ...spek, cat: warna }
         gambarCat()
         garasi3d?.perbaruiWarna(warna)
-        onUbah(spek)
+        if (dompet().koleksi[spek.mobil]) onUbah(spek)
       })
       kotakCat.appendChild(tombol)
     }
@@ -461,6 +509,7 @@ export function pasangGarasi(
 
   /* -------------------------------- Interaksi ------------------------------- */
   function aturLaci(buka: boolean): void {
+    statusBengkel.textContent = ''
     laci.hidden = !buka
     tombolSetelan.setAttribute('aria-expanded', String(buka))
     panel.classList.toggle('laci-terbuka', buka)
@@ -483,6 +532,7 @@ export function pasangGarasi(
   })
 
   function gantiMobil(arah: -1 | 1): void {
+    statusBengkel.textContent = ''
     profil.set(spek.mobil, { ...bacaForm() })
     const indeks = MOBIL.findIndex((m) => m.id === spek.mobil)
     const item = MOBIL[(indeks + arah + MOBIL.length) % MOBIL.length]
@@ -493,7 +543,7 @@ export function pasangGarasi(
     }
     isiForm()
     tampilkan3d(arah)
-    onUbah(spek)
+    if (dompet().koleksi[spek.mobil]) onUbah(spek)
   }
   q<HTMLButtonElement>('#mobil-sebelum').addEventListener('click', () => gantiMobil(-1))
   q<HTMLButtonElement>('#mobil-sesudah').addEventListener('click', () => gantiMobil(1))
@@ -503,12 +553,42 @@ export function pasangGarasi(
       const baru = bacaForm()
       if (el !== nama) perbaruiInfo()
       garasi3d?.perbaruiSpek(baru)
-      onUbah(baru)
+      if (dompet().koleksi[baru.mobil]) onUbah(baru)
     })
   }
 
-  form.addEventListener('submit', (e) => {
+  for (const k of komponenMobil) {
+    q(`[data-part="${k}"]`).addEventListener('click', () => {
+      pilihan = k
+      statusBengkel.textContent = ''
+      perbaruiInfo()
+    })
+  }
+  beli.addEventListener('click', async () => {
+    if (beli.disabled) return
+    const id = spek.mobil
+    const k = pilihan
+    const tingkat = Number(beli.dataset.tingkat)
+    membeli = beli.disabled = true
+    try {
+      const berhasil = await beliUpgrade(id, k, tingkat)
+      if (id === spek.mobil && berhasil) onUbah(spek)
+      if (id === spek.mobil && k === pilihan) statusBengkel.textContent = berhasil
+        ? `${PART[k].nama} tingkat ${tingkat + 1} terpasang.` : 'Pembelian gagal. Periksa saldo dan tingkat komponen.'
+    } finally {
+      membeli = false
+      perbaruiInfo()
+    }
+  })
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault()
+    if (!dompet().koleksi[spek.mobil]) {
+      q<HTMLButtonElement>('#garasi-gunakan').disabled = true
+      await beliMobil(spek.mobil)
+      perbaruiInfo()
+      return
+    }
     simpanSpek(bacaForm())
     profil.set(spek.mobil, { ...spek })
     try {
@@ -568,7 +648,7 @@ export function pasangGarasi(
   return {
     buka,
     tutup: tutupPanel,
-    spek: () => spek,
+    spek: () => dompet().koleksi[spek.mobil] ? spek : muatSpek(),
     terapkanTampilan: (el) => {
       const judul = el.querySelector('b')
       const spec = el.querySelector('.car-spec')

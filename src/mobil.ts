@@ -1,3 +1,4 @@
+import { PART, dompet, standar } from './ekonomi.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { batasiKeJalan, cariPermukaanJalan, posisiDiJalur, type Lintasan } from './lintasan.ts'
@@ -172,6 +173,7 @@ export async function setupMobil(
   let gameplayAktif = false
   let permainanDijeda = false
   let lapisan = 0
+  let upgrade = standar()
   let spek: SpekGarasi = spekAwal
   const kotakGigi: KotakGigi = { indeks: 1, rpm: 880 }
   const suaraMesin = new SuaraMesin()
@@ -341,6 +343,7 @@ export async function setupMobil(
 
   function terapkanSpek(spekBaru: SpekGarasi): void {
     spek = { ...SPEK_AWAL, ...spekBaru, mobil: dataMobil(spekBaru.mobil).id }
+    upgrade = dompet().koleksi[spek.mobil] ?? standar()
     if (spek.mobil !== aktifMobil) {
       mobil.remove(sasis)
       ;({ modelMobil, sasis, rig, tapak, radiusTabrakan, sumbuTabrakan,
@@ -486,8 +489,10 @@ export async function setupMobil(
     const kanan = tekanSembarang('d', 'arrowright')
     const rem = tekan(' ') || stik.tangan
     const gas = maju > 0
-    const hasilGigi = langkahGigi(kotakGigi, delta, kecepatanManual, gas, spek.transmisi === 'manual', pindahNaik, pindahTurun,
-      (spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160) / 3.6, rem && gas)
+    const batasDasar = spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160
+    const rasioUpgrade = (batasDasar + upgrade.mesin * PART.mesin.bonus) / batasDasar
+    const hasilGigi = langkahGigi(kotakGigi, delta, kecepatanManual / rasioUpgrade, gas, spek.transmisi === 'manual', pindahNaik, pindahTurun,
+      batasDasar / 3.6, rem && gas)
     pindahNaik = false
     pindahTurun = false
     dataDrift.rpm = hasilGigi.rpm
@@ -497,16 +502,18 @@ export async function setupMobil(
     bukaanGas = maju
     const inputTarget = kiri || kanan ? Number(kiri) - Number(kanan) : stik.belok
 
-    inputBelok += (inputTarget - inputBelok) * (1 - Math.exp(-9 * delta))
+    const responsSetir = 9 * (1 + upgrade.kemudi * PART.kemudi.bonus / 100)
+    inputBelok += (inputTarget - inputBelok) * (1 - Math.exp(-responsSetir * delta))
+    const hambatanKerikil = gravel * (1 - upgrade.suspensi * PART.suspensi.bonus / 100)
 
     // Kendali longitudinal.
     if (rem) {
       kecepatanManual = Math.max(0, kecepatanManual - 9.5 * delta)
     } else if (gas) {
-      const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45)
-      kecepatanManual += (kecepatanManual < hasilGigi.batas ? akselerasi * maju : -6) * (1 - .36 * gravel) * delta
+      const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45) * (1 + upgrade.turbo * PART.turbo.bonus / 100)
+      kecepatanManual += (kecepatanManual < hasilGigi.batas * rasioUpgrade ? akselerasi * maju : -6) * (1 - .36 * hambatanKerikil) * delta
     } else if (mundur) {
-      if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * mundur * delta)
+      if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * (1 + upgrade.rem * PART.rem.bonus / 100) * mundur * delta)
       else kecepatanManual = Math.max(kecepatanManual - 6.5 * mundur * delta, -9)
     } else {
       kecepatanManual = Math.abs(kecepatanManual) < 0.2
@@ -515,7 +522,7 @@ export async function setupMobil(
     }
     // Rem tangan juga memperlambat, tetapi tidak menghentikan total.
     if (rem && !gas) kecepatanManual = Math.max(0, kecepatanManual - 3.5 * delta)
-    kecepatanManual *= Math.exp(-.48 * gravel * delta)
+    kecepatanManual *= Math.exp(-.48 * hambatanKerikil * delta)
 
     const kecepatanAbs = Math.abs(kecepatanManual)
     const mundurAktif = kecepatanManual < -0.35
@@ -542,6 +549,7 @@ export async function setupMobil(
     const gripAspal = opsi.permukaan?.basah ? .83 : 1
     grip *= gripAspal * (1 - gravel) + .48 * gravel
     grip *= (spek.ban === 'jalan' ? 1.3 : spek.ban === 'semi' ? 1.1 : 0.88) * (1 + spek.sayap * kecepatanAbs / 240)
+    grip *= 1 + upgrade.ban * PART.ban.bonus / 100
     if (mundurAktif) grip = 9
     if (kecepatanAbs < 1.2) grip = 12
     if (!mundurAktif) {

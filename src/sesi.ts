@@ -1,3 +1,4 @@
+import { hadiahMenang, formatUang } from './ekonomi.ts'
 import { namaLevel, nomorLevel, petaLevel, selesaikanLevel } from './level.ts'
 import * as THREE from 'three'
 import { pasangStik } from './stik.ts'
@@ -74,7 +75,7 @@ export function pasangSesi(opsi: {
       </div>
     </section>
     <section id="hasil-sesi" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Hasil sesi" hidden>
-      <div class="kartu-sesi"><small>SESSION COMPLETE</small><h2 id="judul-hasil"></h2><p id="detail-hasil"></p><ol id="peringkat-hasil"></ol>
+      <div class="kartu-sesi"><small>SESSION COMPLETE</small><h2 id="judul-hasil"></h2><p id="detail-hasil"></p><strong id="hadiah-hasil" aria-live="polite"></strong><ol id="peringkat-hasil"></ol>
         <button id="lanjut-level" class="menu-start" hidden></button>
         <button id="ulang-hasil" class="menu-start">COBA LAGI</button><button id="lobi-hasil" class="menu-settings">KEMBALI KE LOBI</button></div>
     </section>
@@ -268,7 +269,10 @@ export function pasangSesi(opsi: {
       return item
     }))
   }
+  let hasilTerakhir: StatusBalapan | null = null
   function hasil(data: StatusBalapan): void {
+    hasilTerakhir = data
+    teks('hadiah-hasil', '')
     teks('judul-hasil', data.pesan)
     let detail = 'Waktu sesi ' + formatWaktuBalap(data.waktuSesi) + ' · Best lap ' + (data.waktuTerbaik ? formatWaktuBalap(data.waktuTerbaik) : '—')
     if (mode === 'drift') {
@@ -279,7 +283,16 @@ export function pasangSesi(opsi: {
     }
     const level = nomorLevel(opsi.peta())
     lanjutLevel.hidden = true
-    if (mode === 'lawan' && level && data.peserta[0]?.nama === 'KAMU' && data.peserta[0].lap >= data.lapTotal) {
+    const juara = data.peserta[0]
+    const menangAI = mode === 'lawan' && juara?.nama === 'KAMU' && juara.lap >= data.lapTotal
+    const menangDaring = mode === 'daring' && daring.pemenang?.id === daring.id
+    const menangDrift = mode === 'drift' && data.skor >= data.target
+    if (menangAI || menangDaring || menangDrift) {
+      void hadiahMenang(level).then(uang => {
+        if (hasilTerakhir === data) teks('hadiah-hasil', '★ +1 bintang · +' + formatUang(uang))
+      })
+    }
+    if (menangAI && level) {
       selesaikanLevel(level)
       if (level < petaLevel.length) {
         lanjutLevel.textContent = `Lanjut ke Level ${level + 1}`

@@ -1001,3 +1001,29 @@ body.garasi-terbuka :is(#menu-awal, #lapisan-hud, #vignette, #kontrol-sentuh, #f
     display: none;
   }
 }
+.g3d-upgrade { display:grid; gap:10px; padding-bottom:14px; border-bottom:1px solid #ffffff24; }
+.g3d-upgrade header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+.g3d-upgrade header small { border:1px solid #dca24366; padding:4px 8px; border-radius:20px; }
+.bengkel-rak { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.bengkel-rak button {
+  display:grid; align-content:space-between; gap:10px; min-height:53px; text-align:left;
+  padding:8px; border:1px solid #59616b; border-radius:8px; color:#e4e7eb;
+  background:#20262d; font:inherit; font-size:12px; cursor:pointer;
+}
+.bengkel-rak button[aria-pressed=true] { border-color:#ffbd58; background:#3b3024; color:#ffd492; }
+.bengkel-tingkat { display:flex; gap:3px; }
+.bengkel-tingkat i { flex:1; height:4px; background:#ffffff28; transform:skewX(-16deg); }
+.bengkel-tingkat .terisi { background:#ffc66c; }
+.bengkel-detail {
+  display:grid; gap:5px; padding:14px; border-left:3px solid #ffb44c; border-radius:4px 10px 10px 4px;
+  background:linear-gradient(110deg,#322b24,#20262d 80%); color:#fff;
+}
+#bengkel-tahap { color:#ffd492; font-size:10px; letter-spacing:.09em; text-transform:uppercase; }
+#bengkel-nilai { font-size:clamp(18px,3vw,25px); font-weight:750; font-variant-numeric:tabular-nums; }
+#bengkel-beli { margin-top:5px; min-height:40px; border:0; border-radius:6px; font-weight:750; color:#261805; background:#ffc368; cursor:pointer; }
+#bengkel-beli:disabled { color:#d1d4d6; background:#45494c; cursor:default; }
+#bengkel-status { color:#aee5ba; }
+#bengkel-status:empty { display:none; }
+.g3d-gunakan:disabled { opacity:.6; cursor:default; }
+#saldo-garasi,#saldo-upgrade,#hadiah-hasil { color:#ffce79; font-weight:700; }
+#hadiah-hasil:empty { display:none; }
