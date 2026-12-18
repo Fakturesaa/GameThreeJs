@@ -1027,3 +1027,16 @@ body.garasi-terbuka :is(#menu-awal, #lapisan-hud, #vignette, #kontrol-sentuh, #f
 .g3d-gunakan:disabled { opacity:.6; cursor:default; }
 #saldo-garasi,#saldo-upgrade,#hadiah-hasil { color:#ffce79; font-weight:700; }
 #hadiah-hasil:empty { display:none; }
+
+.setup-nav { display:flex; gap:4px; padding:5px; margin:6px 14px; background:#080d15; border-radius:10px; }
+.setup-nav button { flex:1; padding:9px 4px; border:0; border-radius:7px; background:transparent; color:#c3cbd6; font-weight:750; cursor:pointer; }
+.setup-nav button[aria-pressed=true], #handling-apply { color:#151019; background:var(--aksen); }
+#form-garasi [hidden] { display:none !important; }
+.setup-grup { min-width:0; margin:0; padding:10px 12px; border:1px solid #ffffff25; border-radius:10px; }
+.setup-grup legend { padding:0 5px; color:var(--aksen); font-weight:800; font-style:italic; }
+.handling-slider { display:grid; gap:10px; }
+.handling-slider input { width:100%; accent-color:var(--aksen); }
+#setup-aksi { padding:8px 14px; border-top:1px solid #ffffff25; }
+.handling-actions { display:flex; gap:8px; }
+.handling-actions button { flex:1; }
+#handling-status:not(:empty) { display:block; margin-top:4px; }

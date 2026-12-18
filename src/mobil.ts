@@ -1,4 +1,5 @@
 import { PART, dompet, standar } from './ekonomi.ts'
+import { muatHandling } from './handling.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { batasiKeJalan, cariPermukaanJalan, posisiDiJalur, type Lintasan } from './lintasan.ts'
@@ -175,6 +176,7 @@ export async function setupMobil(
   let lapisan = 0
   let upgrade = standar()
   let spek: SpekGarasi = spekAwal
+  let tuning = muatHandling(aktifMobil)
   const kotakGigi: KotakGigi = { indeks: 1, rpm: 880 }
   const suaraMesin = new SuaraMesin()
   let pindahNaik = false
@@ -346,6 +348,7 @@ export async function setupMobil(
   function terapkanSpek(spekBaru: SpekGarasi): void {
     spek = { ...SPEK_AWAL, ...spekBaru, mobil: dataMobil(spekBaru.mobil).id }
     upgrade = dompet().koleksi[spek.mobil] ?? standar()
+    tuning = muatHandling(spek.mobil)
     if (spek.mobil !== aktifMobil) {
       mobil.remove(sasis)
       ;({ modelMobil, sasis, rig, tapak, radiusTabrakan, sumbuTabrakan,
@@ -486,7 +489,7 @@ export async function setupMobil(
     const batasDasar = spek.mesin === 'turbo' ? 200 : spek.mesin === 'sport' ? 180 : 160
     const rasioUpgrade = (batasDasar + upgrade.mesin * PART.mesin.bonus) / batasDasar
     const hasilGigi = langkahGigi(kotakGigi, delta, kecepatanManual / rasioUpgrade, gas, spek.transmisi === 'manual', pindahNaik, pindahTurun,
-      batasDasar / 3.6, rem && gas)
+      batasDasar / 3.6, rem && gas, tuning.gear / 100)
     pindahNaik = false
     pindahTurun = false
     dataDrift.rpm = hasilGigi.rpm
@@ -502,13 +505,13 @@ export async function setupMobil(
 
     // Kendali longitudinal.
     if (rem) {
-      kecepatanManual = Math.max(0, kecepatanManual - 9.5 * delta)
+      kecepatanManual = Math.max(0, kecepatanManual - 9.5 * (tuning.handbrake / 100) * delta)
     } else if (gas) {
-      const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45) * (1 + upgrade.turbo * PART.turbo.bonus / 100)
+      const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45) * (tuning.acceleration / 100) * (1 + upgrade.turbo * PART.turbo.bonus / 100)
       const dorongan = akselerasi * maju * (1 - hasilGigi.remMesin)
       kecepatanManual += (kecepatanManual < hasilGigi.batas * rasioUpgrade ? dorongan : -6) * (1 - .36 * hambatanKerikil) * delta
     } else if (mundur) {
-      if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * (1 + upgrade.rem * PART.rem.bonus / 100) * mundur * delta)
+      if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * (tuning.brake / 100) * (1 + upgrade.rem * PART.rem.bonus / 100) * mundur * delta)
       else kecepatanManual = Math.max(kecepatanManual - 6.5 * mundur * delta, -9)
     } else {
       kecepatanManual = Math.abs(kecepatanManual) < 0.2
@@ -516,7 +519,7 @@ export async function setupMobil(
         : kecepatanManual - Math.sign(kecepatanManual) * 1.8 * delta
     }
     // Rem tangan juga memperlambat, tetapi tidak menghentikan total.
-    if (rem && !gas) kecepatanManual = Math.max(0, kecepatanManual - 3.5 * delta)
+    if (rem && !gas) kecepatanManual = Math.max(0, kecepatanManual - 3.5 * (tuning.handbrake / 100) * delta)
     if (hasilGigi.remMesin > 0 && kecepatanManual > 0) {
       const perlambatan = Math.min(8, kecepatanManual * .4)
       kecepatanManual = Math.max(0, kecepatanManual - perlambatan * hasilGigi.remMesin * delta)
@@ -529,26 +532,30 @@ export async function setupMobil(
     const skalaKecepatan = THREE.MathUtils.clamp(kecepatanAbs / 12, 0.2, 1.25)
 
     // Kecepatan yaw dari setir. Menjadi lebih jinak saat slip sudah ekstrem.
-    let targetYaw = inputBelok * 1.85 * skalaKecepatan * arahKemudi
+    let targetYaw = inputBelok * 1.85 * (tuning.steering / 40) * (tuning.front / 100) * skalaKecepatan * arahKemudi
     const slipSekarang = selisihSudut(rotasiY, arahGerak)
     if (Math.abs(slipSekarang) > 0.82 && signNonZero(targetYaw) === signNonZero(slipSekarang)) {
-      targetYaw *= 0.32
+      targetYaw *= 1 - .68 * Math.min(1, tuning.assist / 50)
     }
-    if (Math.abs(slipSekarang) > 1.18) targetYaw = 0
-    const responsYaw = rem ? 7.5 : 5.2
+    if (Math.abs(slipSekarang) > 1.18) targetYaw *= 1 - Math.min(1, tuning.assist / 50)
+    if (!mundurAktif) targetYaw -= slipSekarang * (tuning.assist - 50) / 100 * Math.min(1, kecepatanAbs / 8)
+    const responsYaw = (rem ? 7.5 : 5.2) * Math.sqrt(tuning.suspension / 100)
     lajuYaw += (targetYaw - lajuYaw) * (1 - Math.exp(-responsYaw * delta))
     if (kecepatanAbs > 0.4) rotasiY += lajuYaw * delta
 
     // Kunci grip: rem tangan + gas menahan ban belakang selip.
     let grip = 6.2
-    if (rem) grip = 0.95
+    if (rem) grip = 0.95 / (tuning.handbrake / 100)
     else if (Math.abs(slipSekarang) > 0.14) {
       grip = gas ? 2.05 : 3.2
     }
+    // Higher ride height increases lateral load transfer; a locked axle slips more under power in a turn.
+    const bebanBelok = Math.abs(inputBelok) * Math.min(1, kecepatanAbs / 12)
+    grip *= (tuning.rear / 100) * (1 - bebanBelok * tuning.height * .025)
+    grip *= 1 - bebanBelok * maju * (tuning.lock - 50) * .007
     const gripAspal = opsi.permukaan?.basah ? .83 : 1
     grip *= gripAspal * (1 - gravel) + .48 * gravel
-    grip *= (spek.ban === 'jalan' ? 1.3 : spek.ban === 'semi' ? 1.1 : 0.88) * (1 + spek.sayap * kecepatanAbs / 240)
-    grip *= 1 + upgrade.ban * PART.ban.bonus / 100
+    grip *= (spek.ban === 'jalan' ? 1.3 : spek.ban === 'semi' ? 1.1 : 0.88) * (1 + upgrade.ban * PART.ban.bonus / 100)
     if (mundurAktif) grip = 9
     if (kecepatanAbs < 1.2) grip = 12
     if (!mundurAktif) {
@@ -844,7 +851,7 @@ export async function setupMobil(
       getarBodi = Math.sin(waktuAnimasi * 19.0) * 0.0035 * (0.25 + driftFactor) +
         Math.sin(waktuAnimasi * 33.0 + 1.2) * 0.0018 * driftFactor
       const kompresi = driftFactor * 0.012 + (gas ? 0.012 : 0) + (ngerem ? 0.03 : 0)
-      yBodi += (yDasarBodi + (spek.tinggi - 0.5) * 0.18 - kompresi + getarBodi - yBodi) * (1 - Math.exp(-8 * dt))
+      yBodi += (yDasarBodi + (spek.tinggi - 0.5) * 0.18 + tuning.height / 100 - kompresi / (tuning.suspension / 100) + getarBodi - yBodi) * (1 - Math.exp(-8 * dt))
       modelMobil.rotation.z = gulirBodi
       modelMobil.rotation.x = anggukBodi
       modelMobil.position.y = yBodi
@@ -860,7 +867,7 @@ export async function setupMobil(
             -0.72,
             0.72,
           )
-      kemudiRoda += (targetKemudi - kemudiRoda) * (1 - Math.exp(-11 * dt))
+      kemudiRoda += (targetKemudi * (tuning.steering / 40) - kemudiRoda) * (1 - Math.exp(-11 * dt))
 
       const spinTambahan = driftFactor * (modeSinematik ? 46 : 38) *
         THREE.MathUtils.clamp(kecepatanAbs / 16, 0, 1.4)

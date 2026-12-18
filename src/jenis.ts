@@ -13,7 +13,6 @@ export interface SpekGarasi {
   mesin: 'standar' | 'sport' | 'turbo'
   transmisi: 'auto' | 'manual'
   ban: 'jalan' | 'semi' | 'drift'
-  sayap: number
   tinggi: number
   kamera: ModeKamera
 }

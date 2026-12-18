@@ -1,4 +1,5 @@
 import { PART, komponenMobil, HARGA_MOBIL, beliMobil, beliUpgrade, dompet, formatUang, type Komponen } from './ekonomi.ts'
+import { parameter, kunciHandling, batasHandling, muatHandling, simpanHandling } from './handling.ts'
 import * as THREE from 'three'
 import { MODE_KAMERA, NAMA_KAMERA, type ModeKamera, type SpekGarasi } from './jenis.ts'
 import { MOBIL, dataMobil, type IdMobil } from './katalogMobil.ts'
@@ -14,7 +15,6 @@ export const SPEK_AWAL: SpekGarasi = {
   mesin: 'sport',
   transmisi: 'auto',
   ban: 'drift',
-  sayap: 0.65,
   tinggi: 0.35,
   kamera: 'kejar',
 }
@@ -41,7 +41,6 @@ export function muatSpek(): SpekGarasi {
       transmisi: mentah.transmisi === 'manual' ? 'manual' : 'auto',
       ban: ['jalan', 'semi', 'drift'].includes(mentah.ban ?? '') ? mentah.ban! : SPEK_AWAL.ban,
       kamera: kamera && MODE_KAMERA.includes(kamera) ? kamera : SPEK_AWAL.kamera,
-      sayap: Number.isFinite(mentah.sayap) ? THREE.MathUtils.clamp(mentah.sayap!, 0, 1) : SPEK_AWAL.sayap,
       tinggi: Number.isFinite(mentah.tinggi) ? THREE.MathUtils.clamp(mentah.tinggi!, 0, 1) : SPEK_AWAL.tinggi,
     }
   } catch {
@@ -145,12 +144,12 @@ export function pasangGarasi(
         if (raw && /^#[0-9a-f]{6}$/i.test(raw.cat ?? '') && ['standar', 'sport', 'turbo'].includes(raw.mesin ?? '')
           && ['jalan', 'semi', 'drift'].includes(raw.ban ?? '') && ['auto', 'manual'].includes(raw.transmisi ?? '')
           && kamera && MODE_KAMERA.includes(kamera)
-          && Number.isFinite(raw.sayap) && Number.isFinite(raw.tinggi)) {
+          && Number.isFinite(raw.tinggi)) {
           profil.set(item.id, {
             nama: spek.nama,
             cat: raw.cat!, mesin: raw.mesin!, transmisi: raw.transmisi!, ban: raw.ban!,
             kamera, mobil: item.id,
-            sayap: THREE.MathUtils.clamp(raw.sayap!, 0, 1), tinggi: THREE.MathUtils.clamp(raw.tinggi!, 0, 1),
+            tinggi: THREE.MathUtils.clamp(raw.tinggi!, 0, 1),
           })
         }
       } catch { /* Invalid saved profiles use the catalog preset. */ }
@@ -212,10 +211,14 @@ export function pasangGarasi(
 
       <form class="g3d-laci" id="form-garasi" aria-label="Setelan mobil" hidden>
         <div class="g3d-laci-kepala">
-          <div><small id="bengkel-mobil"></small><strong>Bengkel performa</strong></div>
+          <div><small>SETELAN MOBIL</small><strong id="judul-setelan">Kustomisasi</strong></div>
           <button type="button" class="g3d-laci-tutup" id="garasi-laci-tutup" aria-label="Tutup setelan">&#10005;</button>
         </div>
-        <div class="g3d-laci-isi">
+        <nav class="setup-nav" aria-label="Bagian setelan">
+          <button type="button" data-bagian="handling" aria-pressed="true">Handling Setup</button>
+          <button type="button" data-bagian="mobil" aria-pressed="false">Mobil &amp; tampilan</button>
+        </nav>
+        <div class="g3d-laci-isi" id="setup-mobil" hidden>
           <section class="g3d-upgrade" aria-label="Upgrade performa">
             <header><strong>Pilih komponen</strong><small id="saldo-upgrade" aria-live="polite"></small></header>
             <div class="bengkel-rak" role="group" aria-label="Komponen upgrade">
@@ -248,8 +251,8 @@ export function pasangGarasi(
             </label>
             <label class="g3d-medan">Ban
               <select id="garasi-ban">
-                <option value="jalan">Jalan · grip tinggi</option>
-                <option value="semi">Semi-slick</option>
+                <option value="jalan">Jalan · paling stabil</option>
+                <option value="semi">Semi-slick · grip menengah</option>
                 <option value="drift">Drift · mudah selip</option>
               </select>
             </label>
@@ -260,10 +263,23 @@ export function pasangGarasi(
             </label>
           </div>
 
-          <label class="g3d-medan g3d-geser">Downforce sayap<output id="garasi-sayap-nilai">65%</output><input id="garasi-sayap" type="range" min="0" max="1" step="0.05" /></label>
           <label class="g3d-medan g3d-geser">Tinggi kaki-kaki<output id="garasi-tinggi-nilai">35%</output><input id="garasi-tinggi" type="range" min="0" max="1" step="0.05" /></label>
-          <p class="g3d-catatan">Setelan tiap mobil disimpan terpisah. Perubahan tersimpan saat menekan <b>Gunakan Mobil</b>.</p>
+          <p class="g3d-catatan">Simpan perubahan mobil dengan <b>Gunakan Mobil</b>.</p>
         </div>
+        <div class="g3d-laci-isi" id="setup-handling">
+            ${([
+              ['Tenaga & pengereman', ['acceleration','gear','brake','handbrake']],
+              ['Kemudi & grip', ['steering','front','rear','assist','lock']],
+              ['Suspensi', ['suspension','height']],
+            ] as const).map(([judul, keys]) => `<fieldset class="setup-grup"><legend>${judul}</legend><div class="handling-slider">${keys.map(key => {
+              const [label, min, max, awal, unit] = parameter[key]
+              return `<label class="g3d-medan g3d-geser">${label}<output for="tune-${key}">${awal}${unit}</output><input id="tune-${key}" type="range" min="${min}" max="${max}" value="${awal}" /></label>`
+            }).join('')}</div></fieldset>`).join('')}
+        </div>
+        <footer id="setup-aksi"><div class="handling-actions"><button type="button" class="g3d-sekunder" id="handling-apply">Apply</button>
+            <button type="button" class="g3d-sekunder" id="handling-reset">Reset to Default</button></div>
+            <small role="status" id="handling-status"></small>
+        </footer>
       </form>
 
       <div class="g3d-muat" id="garasi-muat" role="status">
@@ -282,7 +298,6 @@ export function pasangGarasi(
   const mesin = q<HTMLSelectElement>('#garasi-mesin')
   const transmisi = q<HTMLSelectElement>('#garasi-transmisi')
   const ban = q<HTMLSelectElement>('#garasi-ban')
-  const sayap = q<HTMLInputElement>('#garasi-sayap')
   const tinggi = q<HTMLInputElement>('#garasi-tinggi')
   const kamera = q<HTMLSelectElement>('#garasi-kamera')
   const kotakCat = q<HTMLDivElement>('#garasi-cat')
@@ -300,7 +315,6 @@ export function pasangGarasi(
   const elKelebihan = q<HTMLUListElement>('#g3d-kelebihan')
   const elSpek = q<HTMLDListElement>('#g3d-spek')
   const elTitik = q<HTMLDivElement>('#g3d-titik')
-  const elSayapNilai = q<HTMLOutputElement>('#garasi-sayap-nilai')
   const elTinggiNilai = q<HTMLOutputElement>('#garasi-tinggi-nilai')
   const elMobilAktif = q<HTMLElement>('#mobil-aktif')
   let pilihan: Komponen = 'mesin'
@@ -316,7 +330,6 @@ export function pasangGarasi(
     const saldo = formatUang(data.uang) + '  /  ' + data.bintang + ' bintang'
     q('#saldo-garasi').textContent = saldo
     q('#saldo-upgrade').textContent = formatUang(data.uang)
-    q('#bengkel-mobil').textContent = item.nama
     const gunakan = q<HTMLButtonElement>('#garasi-gunakan')
     gunakan.disabled = !upgrade && data.uang < HARGA_MOBIL[item.id]
     gunakan.querySelector('span')!.textContent = upgrade ? 'GUNAKAN MOBIL' : 'BELI MOBIL · ' + formatUang(HARGA_MOBIL[item.id])
@@ -340,6 +353,7 @@ export function pasangGarasi(
     beli.title = harga > data.uang ? 'Kurang ' + formatUang(harga - data.uang) : ''
     elKategori.textContent = item.kategori
     elNama.textContent = item.nama
+    q('#judul-setelan').textContent = item.nama
     elRingkasan.textContent = item.ringkasan
     elKelebihan.replaceChildren(...item.kelebihan.map((teks) => {
       const li = document.createElement('li')
@@ -350,7 +364,6 @@ export function pasangGarasi(
       ['Mesin', `${LABEL_MESIN[spek.mesin]} · ${TOP_SPEED[spek.mesin] + PART.mesin.bonus * (upgrade?.mesin ?? 0)} km/j`],
       ['Transmisi', LABEL_TRANSMISI[spek.transmisi]],
       ['Ban', LABEL_BAN[spek.ban] + ' · +' + (PART.ban.bonus * (upgrade?.ban ?? 0)) + '% grip'],
-      ['Sayap', `${Math.round(spek.sayap * 100)}%`],
       ['Kaki-kaki', `${Math.round(spek.tinggi * 100)}%`],
       ['Kamera', LABEL_KAMERA[spek.kamera]],
     ]
@@ -363,7 +376,6 @@ export function pasangGarasi(
       wadah.append(dt, dd)
       return wadah
     }))
-    elSayapNilai.textContent = `${Math.round(spek.sayap * 100)}%`
     elTinggiNilai.textContent = `${Math.round(spek.tinggi * 100)}%`
     elMobilAktif.textContent = upgrade ? 'Dimiliki · ' + item.nama : data.uang < HARGA_MOBIL[item.id]
       ? 'Kurang ' + formatUang(HARGA_MOBIL[item.id] - data.uang)
@@ -395,12 +407,38 @@ export function pasangGarasi(
     }
   }
 
+  const statusHandling = q<HTMLElement>('#handling-status')
+  function isiHandling(nilai = muatHandling(spek.mobil)) {
+    for (const key of kunciHandling) {
+      q<HTMLInputElement>('#tune-' + key).value = String(nilai[key])
+      q<HTMLOutputElement>(`output[for="tune-${key}"]`).value = nilai[key] + parameter[key][4]
+    }
+    statusHandling.textContent = ''
+  }
+  for (const key of kunciHandling) {
+    const slider = q<HTMLInputElement>('#tune-' + key)
+    slider.addEventListener('input', () => {
+      q<HTMLOutputElement>(`output[for="tune-${key}"]`).value = slider.value + parameter[key][4]
+      statusHandling.textContent = 'Tekan Apply untuk menerapkan.'
+    })
+  }
+  q('#handling-reset').addEventListener('click', () => {
+    isiHandling(batasHandling(null))
+    statusHandling.textContent = 'Nilai default siap. Tekan Apply untuk menerapkan.'
+  })
+  q('#handling-apply').addEventListener('click', () => {
+    const nilai = batasHandling(null)
+    for (const key of kunciHandling) nilai[key] = q<HTMLInputElement>('#tune-' + key).valueAsNumber
+    const tersimpan = simpanHandling(spek.mobil, nilai)
+    onUbah(spek)
+    statusHandling.textContent = tersimpan ? 'Setup tersimpan untuk ' + dataMobil(spek.mobil).nama : 'Setup aktif untuk sesi ini.'
+  })
   function isiForm(): void {
+    isiHandling()
     nama.value = spek.nama
     mesin.value = spek.mesin
     transmisi.value = spek.transmisi
     ban.value = spek.ban
-    sayap.value = String(spek.sayap)
     tinggi.value = String(spek.tinggi)
     kamera.value = spek.kamera
     gambarCat()
@@ -415,7 +453,6 @@ export function pasangGarasi(
       mesin: mesin.value as SpekGarasi['mesin'],
       transmisi: transmisi.value as SpekGarasi['transmisi'],
       ban: ban.value as SpekGarasi['ban'],
-      sayap: Number(sayap.value),
       tinggi: Number(tinggi.value),
       kamera: kamera.value as ModeKamera,
     }
@@ -508,6 +545,15 @@ export function pasangGarasi(
   }
 
   /* -------------------------------- Interaksi ------------------------------- */
+  for (const tombol of panel.querySelectorAll<HTMLButtonElement>('[data-bagian]')) {
+    tombol.addEventListener('click', () => {
+      const handling = tombol.dataset.bagian === 'handling'
+      q('#setup-handling').hidden = !handling
+      q('#setup-aksi').hidden = !handling
+      q('#setup-mobil').hidden = handling
+      for (const item of panel.querySelectorAll('[data-bagian]')) item.setAttribute('aria-pressed', String(item === tombol))
+    })
+  }
   function aturLaci(buka: boolean): void {
     statusBengkel.textContent = ''
     laci.hidden = !buka
@@ -548,7 +594,7 @@ export function pasangGarasi(
   q<HTMLButtonElement>('#mobil-sebelum').addEventListener('click', () => gantiMobil(-1))
   q<HTMLButtonElement>('#mobil-sesudah').addEventListener('click', () => gantiMobil(1))
 
-  for (const el of [mesin, transmisi, ban, sayap, tinggi, kamera, nama]) {
+  for (const el of [mesin, transmisi, ban, tinggi, kamera, nama]) {
     el.addEventListener('input', () => {
       const baru = bacaForm()
       if (el !== nama) perbaruiInfo()

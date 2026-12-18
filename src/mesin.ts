@@ -64,6 +64,7 @@ export function langkahGigi(
   turun: boolean,
   batasSpek: number,
   limiter = false,
+  rasioTuning = 1,
 ): HasilGigi {
   const mundur = laju < -0.45 && !limiter
   if (mundur) {
@@ -80,7 +81,7 @@ export function langkahGigi(
   if (manual && naik) kotak.indeks = Math.min(6, kotak.indeks + 1)
   if (manual && turun) kotak.indeks = Math.max(1, kotak.indeks - 1)
 
-  let rpm = Math.max(IDLE, rpmRoda(laju, RASIO[kotak.indeks] ?? RASIO[1]))
+  let rpm = Math.max(IDLE, rpmRoda(laju, (RASIO[kotak.indeks] ?? RASIO[1]) * rasioTuning))
   if (!manual && gas && !limiter && rpm >= RPM_NAIK && kotak.indeks < 6) kotak.indeks += 1
   if (!manual && rpm < 2300 && kotak.indeks > 1 && Math.abs(laju) > 3) kotak.indeks -= 1
 
@@ -93,7 +94,7 @@ export function langkahGigi(
     ? (impulsRemMesin(DURASI_REM_MESIN - kotak.sisaRemMesin) - impulsRemMesin(DURASI_REM_MESIN - sisa)) / dt
     : 0
 
-  const rasio = RASIO[kotak.indeks] ?? RASIO[1]
+  const rasio = (RASIO[kotak.indeks] ?? RASIO[1]) * rasioTuning
   rpm = Math.max(IDLE, rpmRoda(laju, rasio))
   if (Math.abs(laju) < 0.35) {
     const target = gas ? 4600 : IDLE
@@ -126,7 +127,7 @@ export function langkahGigi(
     }
   }
 
-  const puncak = Math.min(batasSpek, lajuPuncak(kotak.indeks) * 0.985)
+  const puncak = Math.min(batasSpek, lajuPuncak(kotak.indeks) / rasioTuning * 0.985)
   const x = Math.min(rpm / REDLINE, 1)
   let kurva = 0.4 + Math.sin(x * Math.PI) * 0.72
   if (rpm > REDLINE - 120) kurva = 0.12
