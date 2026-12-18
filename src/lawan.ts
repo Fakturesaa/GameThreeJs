@@ -59,6 +59,7 @@ function siapkanModel(sumber: THREE.Group, warna: string): THREE.Group {
 
 export class Armada {
   private mobil: MobilLawan[] = []
+  private faktorLaju = 1
   private sumber: THREE.Group | null = null
   private hantu: THREE.Group | null = null
   private lintasan: Lintasan | null = null
@@ -67,8 +68,9 @@ export class Armada {
     return (this.lintasan ? cariPermukaanJalan(this.lintasan, x, z, 1)?.tinggi : undefined) ?? cadangan
   }
 
-  async siapkan(scene: THREE.Scene, jumlah: number, jalur: HasilJalur, lintasan: Lintasan): Promise<void> {
+  async siapkan(scene: THREE.Scene, jumlah: number, jalur: HasilJalur, lintasan: Lintasan, level: number): Promise<void> {
     this.bersihkan(scene)
+    this.faktorLaju = 0.53 + 0.067 * level
     this.lintasan = lintasan
     if (jumlah <= 0 || jalur.titik.length < 4) return
     for (let i = 0; i < jumlah; i++) {
@@ -137,7 +139,7 @@ export class Armada {
       const a = jalur.titik[i0]
       const b = jalur.titik[i1]
       const belok = 1 - (a.dx * b.dx + a.dz * b.dz)
-      const target = (mobil.nama === 'NORD' ? 45 : mobil.nama === 'SENJA' ? 43 : 41) * (1 - THREE.MathUtils.clamp(belok, 0, 1) * 0.45)
+      const target = this.faktorLaju * (mobil.nama === 'NORD' ? 45 : mobil.nama === 'SENJA' ? 43 : 41) * (1 - THREE.MathUtils.clamp(belok, 0, 1) * 0.45)
       mobil.laju += THREE.MathUtils.clamp(target - mobil.laju, -22 * dt, 10 * dt)
       const xLama = mobil.x
       const zLama = mobil.z

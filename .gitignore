@@ -25,3 +25,4 @@ dist-ssr
 
 # Kiro/OpenCode
 .kiro/
+.vercel

@@ -8,7 +8,7 @@ const BERKAS_LINTASAN = {
   arena: '/assets/ArenaDrift.glb',
   teluk: '/assets/mandalika_circuit.glb',
 }
-export type Peta = keyof typeof BERKAS_LINTASAN
+export type Peta = keyof typeof BERKAS_LINTASAN | import('./level.ts').PetaLevel
 
 const WARNA_KABUT = new THREE.Color(0xd4e4f4)
 const WARNA_LANGIT_ATAS = new THREE.Color(0x2470cc)
@@ -202,7 +202,7 @@ export async function muatLintasan(
   manajer?: THREE.LoadingManager,
 ): Promise<THREE.Group> {
   const loader = new GLTFLoader(manajer)
-  const gltf = await loader.loadAsync(BERKAS_LINTASAN[peta])
+  const gltf = await loader.loadAsync(peta === 'arena' || peta === 'teluk' ? BERKAS_LINTASAN[peta] : `/assets/${peta}.glb`)
   return rapikanModel(gltf.scene)
 }
 
