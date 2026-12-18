@@ -841,7 +841,17 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
 #aksi-sesi button:hover { color:var(--aksen); border-color:currentColor; }
 #speedometer-container { bottom:54px; right:32px; }
 #pesan-sesi { max-width:85vw; overflow-wrap:anywhere; }
-#menu-jeda .kartu-sesi { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#menu-jeda .kartu-sesi { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#menu-jeda h2 { padding-inline-end:44px; }
+#menu-jeda #bantuan-jeda {
+  position:absolute; top:8px; right:8px; width:44px; height:44px; padding:0;
+  display:grid; place-items:center; border:0; background:transparent; color:var(--teks); cursor:pointer;
+}
+#bantuan-jeda span {
+  display:grid; place-items:center; width:24px; height:24px; border:1px solid currentColor;
+  border-radius:50%; font:bold 15px/1 sans-serif;
+}
+#menu-jeda #bantuan-jeda:is(:hover,:focus-visible) { color:var(--aksen); }
 #menu-jeda .kartu-sesi > * { grid-column:1/-1; margin:0; }
 #menu-jeda :is(#garasi-jeda,#grafik-jeda) { grid-column:auto; font-size:12px; padding:6px; }
 #menu-jeda #lanjut-sesi { margin-top:10px; min-height:52px; }
