@@ -919,3 +919,52 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
 .kartu-level:disabled { color:#a7afbd; background:linear-gradient(130deg,#242935,#151821); cursor:default }
 .kartu-level.aktif { border-color:#ffb544; color:#ffcb74; background:linear-gradient(135deg,#4c351f,#201d1b) }
 @media(max-height:530px){.kartu-level{padding:6px}.kartu-level svg{height:28px}}
+
+/* Panel jeda arcade */
+#menu-jeda { background:rgb(16 13 8 / 55%); overflow:auto; }
+#menu-jeda .kartu-sesi {
+  --potong:polygon(4% 0,96% 2%,100% 21%,96% 61%,99% 97%,3% 100%,0 76%,2% 37%);
+  isolation:isolate; display:flex; flex-direction:column; align-items:center; gap:9px;
+  width:min(480px,100%); margin:auto; padding:clamp(24px,5vh,48px) clamp(25px,5vw,56px);
+  background:#fff; border:0; border-radius:0; clip-path:var(--potong); color:white;
+}
+#menu-jeda .kartu-sesi::before,#menu-jeda .kartu-sesi::after {
+  content:""; position:absolute; inset:4px; background:#18140c; clip-path:var(--potong); z-index:-1; pointer-events:none;
+}
+#menu-jeda .kartu-sesi::after {
+  inset:9px;
+  background:radial-gradient(circle,#ffd76138 1px,transparent 1.4px) 0 0/5px 5px,
+    repeating-conic-gradient(from 24deg at 12% 35%,transparent 0 19deg,#ffbd292e 20deg 23deg,transparent 24deg 48deg),
+    linear-gradient(145deg,#805317,#50360f 53%,#292115);
+}
+#menu-jeda .kartu-sesi > small { color:#fff; letter-spacing:.28em; font-weight:900; }
+#menu-jeda .kartu-sesi h2 {
+  padding:0; font:italic 1000 clamp(36px,7vw,62px)/1 system-ui,sans-serif; text-transform:uppercase;
+  letter-spacing:-.075em; color:var(--aksen); transform:rotate(-3deg) skewX(-6deg);
+  paint-order:stroke fill; -webkit-text-stroke:4px #18130b; text-shadow:3px 5px #18130b,5px 6px #df900f;
+}
+#menu-jeda #teks-jeda { text-align:center; color:#fff1cf; max-width:32ch; margin:6px 0; }
+#menu-jeda .kartu-sesi > button:not(#bantuan-jeda) {
+  width:min(100%,285px); min-height:42px; margin:0; padding:8px; background:#fff7e6; color:#231a0d;
+  border:3px solid #1a160e; border-radius:0; box-shadow:3px 3px #1a160e; transform:skewX(-7deg);
+  font:italic 900 clamp(14px,2vw,18px)/1.1 system-ui,sans-serif; letter-spacing:-.025em;
+  transition:transform .14s,background .14s,box-shadow .14s;
+}
+#menu-jeda #lanjut-sesi:not([hidden]) { background:var(--aksen); }
+#menu-jeda .kartu-sesi > button:not(#bantuan-jeda):is(:hover,:focus-visible) {
+  transform:translateX(4px) skewX(-10deg) scale(1.035); background:#fff;
+  box-shadow:-5px 3px #ffab21,4px -2px #ffe48a; outline:2px solid #1a160e;
+}
+#menu-jeda #bantuan-jeda { right:6%; top:3%; color:white; }
+#menu-jeda button[hidden] { display:none !important; }
+@media (prefers-reduced-motion:no-preference) {
+  #menu-jeda:not([hidden]) .kartu-sesi { animation:entriJeda .23s ease-out both; }
+  @keyframes entriJeda { from { opacity:0; transform:translateY(12px) rotate(-2deg) scale(.96); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  #menu-jeda .kartu-sesi > button { transition:none !important; }
+}
+@media (max-height:520px) {
+  #menu-jeda .kartu-sesi { gap:5px; padding-block:17px; }
+  #menu-jeda .kartu-sesi h2 { font-size:32px; }
+}
