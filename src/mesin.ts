@@ -1,7 +1,13 @@
-/** Gearbox arcade dan suara mesin. Rasio pendek supaya perpindahan gigi terasa di kecepatan game. */
+/** Transmisi enam percepatan dan suara mesin. */
 
-const RASIO = [0, 3.9, 2.7, 2.0, 1.58, 1.28, 1.05]
-const AKHIR = 4.15
+const RASIO = [0, 3.55, 2.43, 1.82, 1.48, 1.27, 1.01]
+const AKHIR = 3.8
+const REDUKSI_MUNDUR = 14.11
+const REDUKSI_ACUAN_TORSI = 11.205
+const RPM_NAIK = 7350
+const DURASI_REM_MESIN = .45
+const WAKTU_MASUK_REM = .14
+const WAKTU_LEPAS_REM = .19
 const JEJARI = 0.33
 const REDLINE = 7600
 const IDLE = 880
@@ -13,12 +19,15 @@ export interface KotakGigi {
   /** Sisa waktu potong bahan bakar (detik) saat RPM limiter aktif. */
   potongLimiter?: number
   pemulihanLimiter?: number
+  torsi?: number
+  sisaRemMesin?: number
 }
 
 export interface HasilGigi {
   rpm: number
   torsi: number
   batas: number
+  remMesin: number
   nama: string
   indeks: number
 }
@@ -30,6 +39,19 @@ function rpmRoda(laju: number, rasio: number): number {
 function lajuPuncak(indeks: number): number {
   const rasio = RASIO[indeks] ?? RASIO[1]
   return (REDLINE / 60) * Math.PI * 2 * JEJARI / (rasio * AKHIR)
+}
+
+// Integral kurva kopling: masuk perlahan, menahan, lalu melepas perlahan.
+// Selisih integral memberi efek rata-rata yang sama pada frame panjang dan pendek.
+function impulsRemMesin(t: number): number {
+  if (t < WAKTU_MASUK_REM) {
+    return .5 * (t - WAKTU_MASUK_REM / Math.PI * Math.sin(Math.PI * t / WAKTU_MASUK_REM))
+  }
+  const awalLepas = DURASI_REM_MESIN - WAKTU_LEPAS_REM
+  if (t <= awalLepas) return t - WAKTU_MASUK_REM / 2
+  const u = t - awalLepas
+  return awalLepas - WAKTU_MASUK_REM / 2
+    + .5 * (u + WAKTU_LEPAS_REM / Math.PI * Math.sin(Math.PI * u / WAKTU_LEPAS_REM))
 }
 
 export function langkahGigi(
@@ -45,19 +67,31 @@ export function langkahGigi(
 ): HasilGigi {
   const mundur = laju < -0.45 && !limiter
   if (mundur) {
-    const target = Math.max(IDLE, rpmRoda(laju, 3.4))
+    const target = Math.max(IDLE, Math.abs(laju) / JEJARI * REDUKSI_MUNDUR * RAD_KE_RPM)
     kotak.rpm = kotak.pemulihanLimiter ? target + (kotak.rpm - target) * Math.exp(-10 * dt) : target
     kotak.pemulihanLimiter = Math.max(0, (kotak.pemulihanLimiter ?? 0) - dt)
     kotak.potongLimiter = 0
-    return { rpm: kotak.rpm, torsi: 0, batas: 9, nama: 'R', indeks: kotak.indeks }
+    kotak.torsi = undefined
+    kotak.sisaRemMesin = 0
+    return { rpm: kotak.rpm, torsi: 0, batas: 9, remMesin: 0, nama: 'R', indeks: kotak.indeks }
   }
 
+  const gigiAwal = kotak.indeks
   if (manual && naik) kotak.indeks = Math.min(6, kotak.indeks + 1)
   if (manual && turun) kotak.indeks = Math.max(1, kotak.indeks - 1)
 
   let rpm = Math.max(IDLE, rpmRoda(laju, RASIO[kotak.indeks] ?? RASIO[1]))
-  if (!manual && gas && !limiter && rpm > 7050 && kotak.indeks < 6) kotak.indeks += 1
+  if (!manual && gas && !limiter && rpm >= RPM_NAIK && kotak.indeks < 6) kotak.indeks += 1
   if (!manual && rpm < 2300 && kotak.indeks > 1 && Math.abs(laju) > 3) kotak.indeks -= 1
+
+  let sisa = kotak.sisaRemMesin ?? 0
+  if (limiter || laju <= .45 || kotak.indeks > gigiAwal) sisa = 0
+  else if (kotak.indeks < gigiAwal) sisa = DURASI_REM_MESIN
+  kotak.sisaRemMesin = Math.max(0, sisa - dt)
+  // Rata-rata efek selama frame agar pelepasan rem mesin konsisten di setiap FPS.
+  const remMesin = dt > 0 && sisa > 0
+    ? (impulsRemMesin(DURASI_REM_MESIN - kotak.sisaRemMesin) - impulsRemMesin(DURASI_REM_MESIN - sisa)) / dt
+    : 0
 
   const rasio = RASIO[kotak.indeks] ?? RASIO[1]
   rpm = Math.max(IDLE, rpmRoda(laju, rasio))
@@ -87,6 +121,8 @@ export function langkahGigi(
       const target = Math.abs(laju) < .35 ? (gas ? 4600 : IDLE) : rpm
       rpm = target + (kotak.rpm - target) * Math.exp(-10 * dt)
       kotak.pemulihanLimiter = Math.max(0, kotak.pemulihanLimiter - dt)
+    } else if (Math.abs(laju) >= .35) {
+      rpm += (kotak.rpm - rpm) * Math.exp(-15 * dt)
     }
   }
 
@@ -94,9 +130,11 @@ export function langkahGigi(
   const x = Math.min(rpm / REDLINE, 1)
   let kurva = 0.4 + Math.sin(x * Math.PI) * 0.72
   if (rpm > REDLINE - 120) kurva = 0.12
-  const torsi = (rasio / RASIO[2]) * kurva
+  const targetTorsi = (rasio * AKHIR / REDUKSI_ACUAN_TORSI) * kurva
+  const torsi = targetTorsi + ((kotak.torsi ?? targetTorsi) - targetTorsi) * Math.exp(-12 * dt)
+  kotak.torsi = torsi
   kotak.rpm = rpm
-  return { rpm, torsi, batas: Math.max(6, puncak), nama: String(kotak.indeks), indeks: kotak.indeks }
+  return { rpm, torsi, batas: Math.max(6, puncak), remMesin, nama: String(kotak.indeks), indeks: kotak.indeks }
 }
 
 function buatSampelLetup(ctx: AudioContext, nadaDasar: number, jedaSusulan: number): AudioBuffer {
