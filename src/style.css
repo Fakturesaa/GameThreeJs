@@ -841,7 +841,17 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
 #aksi-sesi button:hover { color:var(--aksen); border-color:currentColor; }
 #speedometer-container { bottom:54px; right:32px; }
 #pesan-sesi { max-width:85vw; overflow-wrap:anywhere; }
-#menu-jeda .kartu-sesi { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#menu-jeda .kartu-sesi { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#menu-jeda h2 { padding-inline-end:44px; }
+#menu-jeda #bantuan-jeda {
+  position:absolute; top:8px; right:8px; width:44px; height:44px; padding:0;
+  display:grid; place-items:center; border:0; background:transparent; color:var(--teks); cursor:pointer;
+}
+#bantuan-jeda span {
+  display:grid; place-items:center; width:24px; height:24px; border:1px solid currentColor;
+  border-radius:50%; font:bold 15px/1 sans-serif;
+}
+#menu-jeda #bantuan-jeda:is(:hover,:focus-visible) { color:var(--aksen); }
 #menu-jeda .kartu-sesi > * { grid-column:1/-1; margin:0; }
 #menu-jeda :is(#garasi-jeda,#grafik-jeda) { grid-column:auto; font-size:12px; padding:6px; }
 #menu-jeda #lanjut-sesi { margin-top:10px; min-height:52px; }
@@ -896,4 +906,53 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
 }
 @media(pointer:coarse) and (orientation:landscape) and (min-width:640px) {
   #panel-rpm { bottom:calc(22px + env(safe-area-inset-bottom)); }
+}
+
+/* Panel jeda arcade */
+#menu-jeda { background:rgb(13 5 24 / 55%); overflow:auto; }
+#menu-jeda .kartu-sesi {
+  --potong:polygon(4% 0,96% 2%,100% 21%,96% 61%,99% 97%,3% 100%,0 76%,2% 37%);
+  isolation:isolate; display:flex; flex-direction:column; align-items:center; gap:9px;
+  width:min(480px,100%); margin:auto; padding:clamp(24px,5vh,48px) clamp(25px,5vw,56px);
+  background:#fff; border:0; border-radius:0; clip-path:var(--potong); color:white;
+}
+#menu-jeda .kartu-sesi::before,#menu-jeda .kartu-sesi::after {
+  content:""; position:absolute; inset:4px; background:#140c1b; clip-path:var(--potong); z-index:-1; pointer-events:none;
+}
+#menu-jeda .kartu-sesi::after {
+  inset:9px;
+  background:radial-gradient(circle,#f939a938 1px,transparent 1.4px) 0 0/5px 5px,
+    repeating-conic-gradient(from 24deg at 12% 35%,transparent 0 19deg,#e20c832e 20deg 23deg,transparent 24deg 48deg),
+    linear-gradient(145deg,#9c106a,#451258 53%,#2d123f);
+}
+#menu-jeda .kartu-sesi > small { color:#fff; letter-spacing:.28em; font-weight:900; }
+#menu-jeda .kartu-sesi h2 {
+  padding:0; font:italic 1000 clamp(36px,7vw,62px)/1 system-ui,sans-serif; text-transform:uppercase;
+  letter-spacing:-.075em; color:#49fff0; transform:rotate(-3deg) skewX(-6deg);
+  paint-order:stroke fill; -webkit-text-stroke:4px #170b21; text-shadow:3px 5px #170b21,5px 6px #ff3ca0;
+}
+#menu-jeda #teks-jeda { text-align:center; color:#f6def4; max-width:32ch; margin:6px 0; }
+#menu-jeda .kartu-sesi > button:not(#bantuan-jeda) {
+  width:min(100%,285px); min-height:42px; margin:0; padding:8px; background:#fff7ff; color:#211027;
+  border:3px solid #160d1d; border-radius:0; box-shadow:3px 3px #180b20; transform:skewX(-7deg);
+  font:italic 900 clamp(14px,2vw,18px)/1.1 system-ui,sans-serif; letter-spacing:-.025em;
+  transition:transform .14s,background .14s,box-shadow .14s;
+}
+#menu-jeda #lanjut-sesi:not([hidden]) { background:#49fff0; }
+#menu-jeda .kartu-sesi > button:not(#bantuan-jeda):is(:hover,:focus-visible) {
+  transform:translateX(4px) skewX(-10deg) scale(1.035); background:#fff;
+  box-shadow:-5px 3px #ff3198,4px -2px #41ffed; outline:2px solid #160d1d;
+}
+#menu-jeda #bantuan-jeda { right:6%; top:3%; color:white; }
+#menu-jeda button[hidden] { display:none !important; }
+@media (prefers-reduced-motion:no-preference) {
+  #menu-jeda:not([hidden]) .kartu-sesi { animation:entriJeda .23s ease-out both; }
+  @keyframes entriJeda { from { opacity:0; transform:translateY(12px) rotate(-2deg) scale(.96); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  #menu-jeda .kartu-sesi > button { transition:none !important; }
+}
+@media (max-height:520px) {
+  #menu-jeda .kartu-sesi { gap:5px; padding-block:17px; }
+  #menu-jeda .kartu-sesi h2 { font-size:32px; }
 }

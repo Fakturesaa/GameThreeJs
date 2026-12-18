@@ -14,8 +14,10 @@
       width: 100%;
       height: 100%;
       background: rgba(5, 7, 11, 0.92);
-      z-index: 100;
-      display: none;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      border: 0;
       font-family: var(--font-hud);
       color: var(--teks);
       overflow-y: auto;
@@ -476,11 +478,11 @@
   </div>
 
   <!-- TUTORIAL OVERLAY -->
-  <div id="tutorial-overlay">
+  <dialog id="tutorial-overlay" aria-labelledby="judul-bantuan">
     <div class="tutorial-container">
       <div class="tutorial-header">
-        <h1>CONTROLS & HELP</h1>
-        <button class="close-tutorial" onclick="document.getElementById('tutorial-overlay').style.display='none'">✕</button>
+        <h1 id="judul-bantuan">Panduan kontrol</h1>
+        <button class="close-tutorial" id="tutup-bantuan" aria-label="Tutup panduan">✕</button>
       </div>
       
       <div class="controls-grid">
@@ -510,6 +512,8 @@
 
         <div class="control-group">
           <h3>GAME CONTROLS</h3>
+          <div class="control-item"><span class="key-button">Q / E</span><span class="control-description">Turun / naik gigi manual</span></div>
+          <div class="control-item"><span class="key-button">V</span><span class="control-description">Ganti kamera</span></div>
           <div class="control-item">
             <span class="key-button">C</span>
             <span class="control-description">Cinematic / Manual Toggle</span>
@@ -531,6 +535,20 @@
       </div>
 
       <div class="tips-section">
+        <h3>Kamera 360° dan pengemudi</h3>
+        <p>Geser layar atau gunakan analog kanan untuk melihat sekitar. Ketuk dua kali atau tekan R3 untuk kembali ke tengah.</p>
+      </div>
+      <div class="tips-section">
+        <h3>Stik PlayStation</h3>
+        <ul>
+          <li>Analog kiri untuk kemudi, R2 untuk gas, L2 untuk rem atau mundur.</li>
+          <li>✕ rem tangan · □ kamera · △ reset · Options jeda</li>
+          <li>L1 turun gigi · R1 naik gigi</li>
+          <li>Di menu, ↑ ↓ untuk memilih, ✕ untuk konfirmasi, dan ○ untuk kembali.</li>
+        </ul>
+      </div>
+
+      <div class="tips-section">
         <h3>DRIFT TIPS</h3>
         <ul>
           <li>Use <b>handbrake (SPACE)</b> to initiate drifts in corners</li>
@@ -542,10 +560,10 @@
       </div>
 
       <div style="text-align: center; margin-top: 30px; color: var(--teks-redup); font-size: 12px;">
-        Press <b>F1</b> again to close this help window
+        Tekan <b>F1</b> lagi untuk menutup panduan.
       </div>
     </div>
-  </div>
+  </dialog>
 
     <dialog id="panel-grafik" aria-labelledby="judul-grafik">
       <form method="dialog"><h2 id="judul-grafik">Pengaturan</h2><button aria-label="Tutup pengaturan">×</button></form>

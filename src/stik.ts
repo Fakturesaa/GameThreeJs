@@ -78,8 +78,8 @@ export function pasangStik() {
     if (!input.tangan) tahanKonfirmasi = false
     else if (menu || !lobi.classList.contains('tutup')) tahanKonfirmasi = true
     if (tahanKonfirmasi) input.tangan = false
-    if (el('tutorial-overlay').style.display === 'block') {
-      if (tekan(1) || tekan(9)) el('tutorial-overlay').style.display = 'none'
+    if (el('tutorial-overlay').hasAttribute('open')) {
+      if (tekan(1) || tekan(9)) el('tutup-bantuan').click()
     } else if (menu) {
       if (tekan(1) || tekan(9)) {
         if (menu === grafik) grafik.close()

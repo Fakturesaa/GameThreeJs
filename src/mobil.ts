@@ -297,6 +297,8 @@ export async function setupMobil(
     dataDrift.kombinasi = 1
     kotakGigi.indeks = 1
     kotakGigi.rpm = 880
+    kotakGigi.torsi = undefined
+    kotakGigi.sisaRemMesin = 0
     kotakGigi.potongLimiter = kotakGigi.pemulihanLimiter = 0
     dataDrift.gigi = 1
     dataDrift.namaGigi = '1'
@@ -393,14 +395,6 @@ export async function setupMobil(
     if (kunci === 'v' && !e.repeat) gantiKamera()
     if (kunci === 'e' && !e.repeat) pindahNaik = true
     if (kunci === 'q' && !e.repeat) pindahTurun = true
-    // F1 untuk toggle tutorial controls
-    if (e.key === 'F1' || e.key === 'F2') {
-      e.preventDefault()
-      const tutorialOverlay = document.querySelector<HTMLElement>('#tutorial-overlay')
-      if (tutorialOverlay) {
-        tutorialOverlay.style.display = tutorialOverlay.style.display === 'none' ? 'block' : 'none'
-      }
-    }
   })
   window.addEventListener('keyup', (e) => tombol.delete(e.key.toLowerCase()))
   window.addEventListener('blur', () => tombol.clear())
@@ -504,7 +498,8 @@ export async function setupMobil(
       kecepatanManual = Math.max(0, kecepatanManual - 9.5 * delta)
     } else if (gas) {
       const akselerasi = 9.2 * THREE.MathUtils.clamp(hasilGigi.torsi, 0.6, 1.45)
-      kecepatanManual += (kecepatanManual < hasilGigi.batas ? akselerasi * maju : -6) * (1 - .36 * gravel) * delta
+      const dorongan = akselerasi * maju * (1 - hasilGigi.remMesin)
+      kecepatanManual += (kecepatanManual < hasilGigi.batas ? dorongan : -6) * (1 - .36 * gravel) * delta
     } else if (mundur) {
       if (kecepatanManual > 0.4) kecepatanManual = Math.max(0, kecepatanManual - 16 * mundur * delta)
       else kecepatanManual = Math.max(kecepatanManual - 6.5 * mundur * delta, -9)
@@ -515,6 +510,10 @@ export async function setupMobil(
     }
     // Rem tangan juga memperlambat, tetapi tidak menghentikan total.
     if (rem && !gas) kecepatanManual = Math.max(0, kecepatanManual - 3.5 * delta)
+    if (hasilGigi.remMesin > 0 && kecepatanManual > 0) {
+      const perlambatan = Math.min(8, kecepatanManual * .4)
+      kecepatanManual = Math.max(0, kecepatanManual - perlambatan * hasilGigi.remMesin * delta)
+    }
     kecepatanManual *= Math.exp(-.48 * gravel * delta)
 
     const kecepatanAbs = Math.abs(kecepatanManual)

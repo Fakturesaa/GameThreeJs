@@ -67,9 +67,7 @@ export function pasangSesi(opsi: {
         <button id="garasi-jeda" class="menu-settings">GARASI</button>
         <button id="grafik-jeda" class="menu-settings">PENGATURAN GRAFIK</button>
         <button id="lobi-sesi" class="menu-settings">KEMBALI KE LOBI</button>
-        <p class="petunjuk-sesi">WASD / panah · kemudi & gas · Spasi · rem tangan<br>Q / E · gigi manual · V · kamera · R · reset<br>Esc · jeda · F1 · bantuan</p>
-        <p class="tips-kamera">360° &amp; Pengemudi · Geser layar atau gunakan analog kanan untuk melihat sekitar. Ketuk dua kali atau tekan R3 untuk kembali ke tengah.</p>
-        <p class="panduan-stik">Analog kiri · kemudi &nbsp; R2 · gas &nbsp; L2 · rem / mundur<br>✕ · rem tangan &nbsp; □ · kamera &nbsp; △ · reset<br>L1 / R1 · turun / naik gigi &nbsp; Options · jeda<br>↑ ↓ · pilih &nbsp; ✕ · konfirmasi &nbsp; ○ · kembali</p>
+        <button id="bantuan-jeda" type="button" aria-label="Buka panduan kontrol" aria-haspopup="dialog" aria-controls="tutorial-overlay" title="Panduan kontrol (F1)"><span aria-hidden="true">?</span></button>
       </div>
     </section>
     <section id="hasil-sesi" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Hasil sesi" hidden>
@@ -127,7 +125,7 @@ export function pasangSesi(opsi: {
 
   function tutupOverlay(): void {
     for (const id of ['menu-jeda', 'hasil-sesi', 'lobi-room']) el(id).hidden = true
-    el('tutorial-overlay').style.display = 'none'
+    el<HTMLDialogElement>('tutorial-overlay').close()
     el<HTMLDialogElement>('panel-grafik').close()
   }
   function kembali(): void {
@@ -229,17 +227,34 @@ export function pasangSesi(opsi: {
   el('garasi-jeda').addEventListener('click', () => garasi.buka())
   el('grafik-jeda').addEventListener('click', () => el<HTMLDialogElement>('panel-grafik').showModal())
   el('mulai-room').addEventListener('click', () => { void daring.mulai().catch(e => teks('pesan-room', String(e))) })
+  const bantuan = el<HTMLDialogElement>('tutorial-overlay')
+  let sudahJeda = false
+  function bukaBantuan() {
+    if (bantuan.open || !aktif || status?.selesai || menunggu || !el('panel-garasi').hidden) return
+    sudahJeda = jeda
+    aturJeda(true)
+    bantuan.showModal()
+    el('tutup-bantuan').focus()
+  }
+  function tutupBantuan() {
+    bantuan.close()
+    aturJeda(sudahJeda)
+    if (sudahJeda) el('bantuan-jeda').focus()
+  }
+  el('bantuan-jeda').addEventListener('click', bukaBantuan)
+  el('tutup-bantuan').addEventListener('click', tutupBantuan)
+  bantuan.addEventListener('cancel', e => { e.preventDefault(); tutupBantuan() })
   window.addEventListener('keydown', e => {
     if (el<HTMLDialogElement>('panel-grafik').open) return
     if (e.key === 'Escape' && !el('panel-garasi').hidden) { el('garasi-tutup').click(); return }
     if (!aktif || (e.target instanceof HTMLElement && e.target.matches('input,select,textarea'))) return
-    if (e.key === 'Escape') { e.preventDefault(); aturJeda(!jeda) }
     if (e.key === 'F1' || e.key === 'F2') {
       e.preventDefault(); e.stopImmediatePropagation()
-      const buka = el('tutorial-overlay').style.display !== 'block'
-      aturJeda(buka)
-      el('tutorial-overlay').style.display = buka ? 'block' : 'none'
+      if (!e.repeat) bantuan.open ? tutupBantuan() : bukaBantuan()
+      return
     }
+    if (bantuan.open) return
+    if (e.key === 'Escape') { e.preventDefault(); aturJeda(!jeda) }
   }, true)
   window.addEventListener('blur', () => { if (mode !== 'daring') aturJeda(true) })
   window.addEventListener('beforeunload', () => daring.putus())
