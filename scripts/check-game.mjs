@@ -9,6 +9,8 @@ import { registerHooks } from 'node:module'
 import { kontakMobil } from '../src/kontakMobil.ts'
 import { posisiGrid } from '../src/gridStart.ts'
 import { langkahGigi } from '../src/mesin.ts'
+import { pasangKameraPemain } from '../src/kamera.ts'
+import { bacaStik } from '../src/stik.ts'
 
 // Physics tests do not need the browser-only Draco worker or visual model.
 registerHooks({
@@ -154,4 +156,28 @@ assert(raceSeconds < 600, 'Hard AI should average over 120 km/h across five laps
 assert(asapTipis > 0 && asapDrift > 0, 'Bot menghasilkan asap tipis saat melaju dan asap tebal saat drift')
 ai.bersihkan(scene)
 assert.equal(ai.titik().length, 0)
+
+// Kejar dan 360° harus langsung mengikuti bodi saat arah laju masih menyamping.
+globalThis.document = { body: { classList: { toggle() {} } } }
+const model = new THREE.Group()
+function kameraLuar(mode) {
+  const kanvas = Object.assign(new EventTarget(), { style: {} })
+  const update = pasangKameraPemain(kanvas, () => ({ model, lebar: 1.9 }), () => mode)
+  const kamera = new THREE.PerspectiveCamera(58, 16 / 9)
+  return (posisi, rotasi, arahGerak) => {
+    assert(update(kamera, mode, posisi, rotasi, 0, 1 / 60, bacaStik(), 22, arahGerak))
+    return kamera
+  }
+}
+const dekat = kameraLuar('bebas'), jauh = kameraLuar('kejar')
+for (const [rotasi, arahGerak] of [[0, 0], [.8, .1], [-.5, .2], [-.3, -.3]]) {
+  const posisi = new THREE.Vector3(12, 1, -20)
+  const a = dekat(posisi, rotasi, arahGerak), b = jauh(posisi, rotasi, arahGerak)
+  assert(b.position.distanceTo(posisi) > a.position.distanceTo(posisi))
+  assert.equal(a.fov, b.fov)
+  assert(a.quaternion.angleTo(b.quaternion) < 1e-6)
+  const arah = b.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
+  assert(arah.distanceTo(new THREE.Vector3(-Math.sin(rotasi), 0, -Math.cos(rotasi))) < 1e-6)
+}
+console.log('PASS: Kejar dan 360° mengikuti arah bodi yang sama saat drift dan koreksi setir.')
 console.log('PASS: route 4 km, checkpoints, Time Attack 3 laps, AI race 5 laps, win/loss, safe grid, body collisions, Hard pace, pause, Free Drive, Drift Challenge, gearbox and cleanup.')

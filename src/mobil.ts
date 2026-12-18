@@ -634,44 +634,6 @@ export async function setupMobil(
     const kecepatanAbs = Math.abs(kecepatanTampil)
     const driftFactor = THREE.MathUtils.clamp(Math.abs(sudutDriftAktif) / 0.85, 0, 1)
     const speedFactor = THREE.MathUtils.clamp(kecepatanAbs / 28, 0, 1)
-    const sedangJalan = kecepatanAbs > 1.2
-
-    let arahPandang: number
-    if (modeSinematik) arahPandang = arahDemo
-    else if (sedangJalan) arahPandang = arahGerak
-    else arahPandang = rotasiY
-    const fx = -Math.sin(arahPandang)
-    const fz = -Math.cos(arahPandang)
-    const rx = Math.cos(arahPandang)
-    const rz = -Math.sin(arahPandang)
-
-    // Kamera berada di sisi dalam tikungan: sudut mobil terlihat jelas,
-    // asap tidak menutupi lensa, dan tikungan peta tetap masuk bingkai.
-    const sisiSlip = -signNonZero(sudutDriftAktif) * THREE.MathUtils.smoothstep(
-      Math.abs(sudutDriftAktif), 0.08, 0.34,
-    )
-    const sisiSetir = -signNonZero(inputBelok) * THREE.MathUtils.smoothstep(
-      Math.abs(inputBelok), 0.08, 0.5,
-    ) * 0.35
-    const sisiDalam = modeSinematik
-      ? 1
-      : THREE.MathUtils.clamp(sisiSlip + sisiSetir, -1, 1)
-    const jarak = modeSinematik ? 3.0 - driftFactor * 0.45 : 3.2 - driftFactor * 0.35
-    const tinggi = modeSinematik ? 3.0 + speedFactor * 0.16 : 3.5 + speedFactor * 0.22
-    const geserDalam = (modeSinematik ? 1.2 : 1.0) * sisiDalam
-
-    posisiKamera.set(
-      posX - fx * jarak + rx * geserDalam,
-      tinggiJalan + tinggi,
-      posZ - fz * jarak + rz * geserDalam,
-    )
-    posisiKamera.y = Math.max(posisiKamera.y, tinggiJalan + 1.8)
-
-    kameraTarget.set(
-      posX + fx * 1.4,
-      tinggiJalan + 1.2,
-      posZ + fz * 1.4,
-    )
 
     if (spek.kamera === 'kap') {
       const fmx = -Math.sin(rotasiY), fmz = -Math.cos(rotasiY)
@@ -682,6 +644,16 @@ export async function setupMobil(
       const orbit = rotasiY + waktuAnimasi * 0.15
       posisiKamera.set(posX + Math.sin(orbit) * 8, tinggiJalan + 4.8, posZ + Math.cos(orbit) * 8)
       kameraTarget.set(posX, tinggiJalan + 0.8, posZ)
+    } else {
+      // Hanya demo sinematik yang mengambil gambar dari sisi dalam tikungan.
+      const fx = -Math.sin(arahDemo), fz = -Math.cos(arahDemo)
+      const jarak = 3 - driftFactor * .45
+      posisiKamera.set(
+        posX - fx * jarak - fz * 1.2,
+        tinggiJalan + 3 + speedFactor * .16,
+        posZ - fz * jarak + fx * 1.2,
+      )
+      kameraTarget.set(posX + fx * 1.4, tinggiJalan + 1.2, posZ + fz * 1.4)
     }
 
     if (!kameraSiap) {
@@ -1020,7 +992,8 @@ export async function setupMobil(
       lapisan += (targetLapisan - lapisan) * (1 - Math.exp(-5.5 * dt))
       dataDrift.kegelapan = lapisan
 
-      if (!kameraPemain(kamera, spek.kamera, mobil.position, rotasiY, kemudiRoda, dt, stik,
+      const pilihanKamera = modeSinematik && spek.kamera === 'kejar' ? null : spek.kamera
+      if (!kameraPemain(kamera, pilihanKamera, mobil.position, rotasiY, kemudiRoda, dt, stik,
         kecepatan, modeSinematik ? arahDemo : arahGerak)) {
         perbaruiKamera(dt, kamera)
       }
