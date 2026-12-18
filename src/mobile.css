@@ -46,7 +46,7 @@
   #telemetri { left: var(--aman-kiri); right: var(--aman-kanan); }
   #pesan-sesi { top: 44%; width: 85%; font-size: clamp(28px, 8vw, 54px); }
   #fps-monitor { top: var(--aman-atas) !important; left: var(--aman-kiri) !important; transform: none; }
-  .overlay-sesi, #panel-garasi {
+  .overlay-sesi {
     padding: var(--aman-atas) var(--aman-kanan) var(--aman-bawah) var(--aman-kiri);
     align-items: safe center; overscroll-behavior: contain;
   }

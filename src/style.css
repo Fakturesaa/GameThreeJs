@@ -817,14 +817,13 @@ body.bermain #hud-sesi { display:block; }
 #aksi-sesi { position:absolute; top:20px; right:22px; display:flex; gap:8px; pointer-events:auto; }
 #aksi-sesi button { border:1px solid var(--garis); background:#111925dd; color:white; border-radius:5px; padding:10px; cursor:pointer; font:600 10px var(--font-hud); }
 #pesan-sesi { position:absolute; top:35%; left:50%; transform:translateX(-50%); text-align:center; font-size:clamp(30px,7vw,94px); font-weight:900; color:var(--aksen); text-shadow:0 3px 24px #000; }
-.overlay-sesi, #panel-garasi { position:fixed; inset:0; z-index:45; display:grid; place-items:center; padding:24px; overflow:auto; background:#060a11c9; backdrop-filter:blur(10px); }
+.overlay-sesi { position:fixed; inset:0; z-index:45; display:grid; place-items:center; padding:24px; overflow:auto; background:#060a11c9; backdrop-filter:blur(10px); }
 .kartu-sesi, .kartu-garasi { width:min(480px,100%); padding:28px; border:1px solid #ffffff24; border-top:3px solid var(--aksen); border-radius:12px; background:linear-gradient(135deg,#171e2a,#0e121a); box-shadow:0 24px 100px #0008; }
 .kartu-sesi h2,.kartu-garasi h2 { margin:5px 0 20px; font-size:32px; line-height:1.15; }
 .kartu-sesi > small, .kartu-garasi header p { color:var(--aksen); font-size:11px; letter-spacing:.18em; }
 .kartu-sesi > button { display:flex; justify-content:center; width:100%; margin:8px 0; }
 .kartu-sesi p { font-size:13px; color:var(--teks-redup); }
 .kartu-sesi .petunjuk-sesi { font-size:11px; line-height:1.8; margin-top:20px; }
-#panel-garasi { z-index:60; }
 .kartu-garasi { width:min(600px,100%); display:grid; grid-template-columns:1fr 1fr; gap:15px; }
 .kartu-garasi header, .garasi-cat, .garasi-aksi { grid-column:1/-1; }
 .kartu-garasi h2 { margin-bottom:0; }
@@ -884,7 +883,7 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
   #target-sesi { font-size:10px; }
   #sudut-panel { min-width:0; width:112px; }
   #status-sudut { display:none; }
-  .overlay-sesi,#panel-garasi { padding:12px; }
+  .overlay-sesi { padding:12px; }
   .kartu-garasi,.kartu-sesi { padding:18px; }
 }
 @media(pointer:coarse) {
@@ -908,7 +907,7 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
   #peringkat-sesi { margin:3px 0; font-size:10px; }
   #peringkat-sesi li { padding:1px 0; }
   #sudut-angka { font-size:22px; }
-  .overlay-sesi,#panel-garasi { align-items:start; }
+  .overlay-sesi { align-items:start; }
 }
 .nav-karier,.nav-karier div { display:flex; align-items:center; justify-content:space-between; gap:6px }
 .nav-karier strong { font:700 14px var(--font-hud); color:#eee }
