@@ -67,31 +67,21 @@ function jejakPersegi(lintasan: Lintasan): HasilJalur {
   const x1 = kotak.maxX - lebar * 0.22
   const z0 = kotak.minZ + dalam * 0.22
   const z1 = kotak.maxZ - dalam * 0.22
-  const sisi: Array<[number, number, number, number]> = [
-    [x0, z0, x1, z0],
-    [x1, z0, x1, z1],
-    [x1, z1, x0, z1],
-    [x0, z1, x0, z0],
-  ]
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
   const titik: TitikJalur[] = []
   let jarak = 0
-  for (const [ax, az, bx, bz] of sisi) {
-    const panjang = Math.hypot(bx - ax, bz - az)
-    const n = Math.max(1, Math.round(panjang / 14))
-    for (let i = 0; i < n; i++) {
-      const t = i / n
-      const x = ax + (bx - ax) * t
-      const z = az + (bz - az) * t
-      const permukaan = cariPermukaanJalan(lintasan, x, z, 8) ?? {
-        x, z, tinggi: lintasan.tinggi, jarak: 0,
-      }
-      const dx = (bx - ax) / (panjang || 1)
-      const dz = (bz - az) / (panjang || 1)
-      jarak += panjang / n
-      titik.push({ x: permukaan.x, y: permukaan.tinggi, z: permukaan.z, dx, dz, jarak })
-    }
+  for (let i = 0; i < 192; i++) {
+    const t = i * Math.PI * 2 / 192
+    const x = cx + (x1 - cx) * Math.sin(t)
+    const z = cz + (z1 - cz) * Math.cos(t)
+    const dx = (x1 - cx) * Math.cos(t), dz = -(z1 - cz) * Math.sin(t)
+    const d = Math.hypot(dx, dz)
+    const prev = titik[i - 1]
+    if (prev) jarak += Math.hypot(x - prev.x, z - prev.z)
+    titik.push({ x, y: lintasan.tinggi, z, dx: dx / d, dz: dz / d, jarak })
   }
-  return { titik, tertutup: titik.length > 8, panjang: jarak }
+  const akhir = titik[titik.length - 1]
+  return { titik, tertutup: true, panjang: jarak + Math.hypot(akhir.x - titik[0].x, akhir.z - titik[0].z) }
 }
 
 export function susunJalur(lintasan: Lintasan, model?: THREE.Group): HasilJalur {
@@ -235,7 +225,9 @@ export function silangGerbang(
   if (Math.abs(den) < 1e-8) return false
   const t = ((ax - x0) * (bz - az) - (az - z0) * (bx - ax)) / den
   const u = ((ax - x0) * (z1 - z0) - (az - z0) * (x1 - x0)) / den
-  if (t < 0 || t > 1 || u < 0 || u > 1) return false
+  // Toleransi pembulatan saat sampel tepat di garis checkpoint.
+  const eps = 1e-8
+  if (t < -eps || t > 1 + eps || u < -eps || u > 1 + eps) return false
   const maju = (x1 - x0) * g.dx + (z1 - z0) * g.dz
   return maju > 0.05
 }

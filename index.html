@@ -357,16 +357,8 @@
     <section class="menu-copy">
       <p class="menu-eyebrow">LOBI PEMBALAP</p>
       <h1>Pilih <em>lintasan</em></h1>
-      <div class="menu-modes" role="group" aria-label="Pilih lintasan">
-        <button class="mode-card aktif" data-peta="arena" aria-pressed="true">
-          <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M8 29C0 21 7 7 16 7c11 0 17 22 28 22a11 11 0 0 0 0-22C33 7 26 29 16 29Z"/></svg>
-          <span><b>Arena Drift</b><small>Latihan bebas</small></span><i aria-hidden="true"></i>
-        </button>
-        <button class="mode-card" data-peta="teluk" aria-pressed="false">
-          <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M12 32h37c9 0 8-8 3-8s-6-4-1-6C64 11 44-3 42 7c-1 4 8 2 6 7s-7 2-11 6-10 4-10 0 8-7 5-13-11-6-13 1-6 7-8 3-4-9-7-5 1 11 7 11 10 2 8 6-10-1-11 5q0 4 4 4Z"/></svg>
-          <span><b>Teluk Selatan</b><small>Sirkuit · 4 km</small></span><i aria-hidden="true"></i>
-        </button>
-      </div>
+      <div class="nav-karier"><strong>Kejuaraan sirkuit</strong><div><button id="level-prev" aria-label="Geser level ke kiri">&#8592;</button><button id="level-next" aria-label="Geser level ke kanan">&#8594;</button></div></div>
+      <div id="level" class="daftar-level" role="group" aria-label="Pilih level balap"></div>
       <div class="pilihan-sesi">
         <label for="sesi">Mode permainan</label>
         <select id="sesi">
