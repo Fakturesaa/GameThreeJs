@@ -127,11 +127,12 @@ export function pasangKameraPemain(
       jari = null; ketuk = -Infinity
       kanvas.style.cursor = bisaGeser() ? 'grab' : ''
     }
-    if (mode !== 'bebas' && mode !== 'interior') return false
-    geser(stik.lihatX * dt * 2.8, stik.lihatY * dt * (mode === 'interior' ? -1.6 : 1.6))
-    if (stik.ditekan(11)) pusatkan()
-    yaw = damp(yaw, arah, 16, dt)
-    pitch = damp(pitch, elevasi, 16, dt)
+    if (mode === 'bebas' || mode === 'interior') {
+      geser(stik.lihatX * dt * 2.8, stik.lihatY * dt * (mode === 'interior' ? -1.6 : 1.6))
+      if (stik.ditekan(11)) pusatkan()
+      yaw = damp(yaw, arah, 16, dt)
+      pitch = damp(pitch, elevasi, 16, dt)
+    } else if (mode !== 'kejar') return false
     if (mode === 'interior') {
       // Perubahan kecepatan di sumbu mobil, termasuk saat arah gerak berbeda dari arah bodi.
       const selang = Math.max(dt, .001)
@@ -153,7 +154,8 @@ export function pasangKameraPemain(
         -.012 * bebanSamping, 'YXZ')
     } else {
       zoom = damp(zoom, jarak, 10, dt)
-      const radius = sumber.lebar * Math.max(3.25, 3.15 / kamera.aspect) * zoom
+      // Kejar mengikuti bodi persis seperti 360° di posisi tengah, hanya lebih jauh.
+      const radius = sumber.lebar * Math.max(3.25, 3.15 / kamera.aspect) * (mode === 'kejar' ? 1.6 : zoom)
       const sudut = rotasi - yaw
       const datar = radius * Math.cos(.29 + pitch)
       fokus.copy(posisi)
