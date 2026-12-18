@@ -84,7 +84,7 @@ export function pasangSesi(opsi: {
   document.body.append(lapisan)
   const balapan = new Balapan(scene)
   balapan.sembunyikan()
-  const armada = new Armada()
+  const armada = new Armada(mobil.asapBan)
   const daring = new RuangDaring(scene)
   const minimap = new Minimap(el<HTMLCanvasElement>('minimap'))
   const garasi = pasangGarasi(document.querySelector<HTMLElement>('.menu-actions')!, spek => {

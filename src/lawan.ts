@@ -6,6 +6,7 @@ import { LAP_BALAP_AI, type PesertaBalap } from './balapan.ts'
 import { kontakMobil, type BodiMobil } from './kontakMobil.ts'
 import { posisiGrid } from './gridStart.ts'
 import { buatMobilLawan } from './modelLawan.ts'
+import type { AsapBan } from './efek.ts'
 import { cariPermukaanJalan, type Lintasan } from './lintasan.ts'
 
 interface MobilLawan {
@@ -16,6 +17,7 @@ interface MobilLawan {
   indeks: number
   laju: number
   sudutDrift: number
+  emisiAsap: number
   lap: number
   cp: number
   x: number
@@ -65,6 +67,12 @@ export class Armada {
   private hantu: THREE.Group | null = null
   private lintasan: Lintasan | null = null
 
+  private readonly asap: Pick<AsapBan, 'tiup'>
+
+  constructor(asap: Pick<AsapBan, 'tiup'>) {
+    this.asap = asap
+  }
+
   private tinggiJalan(x: number, z: number, cadangan: number): number {
     return (this.lintasan ? cariPermukaanJalan(this.lintasan, x, z, 1)?.tinggi : undefined) ?? cadangan
   }
@@ -94,6 +102,7 @@ export class Armada {
         indeks,
         laju: 0,
         sudutDrift: 0,
+        emisiAsap: 0,
         lap: 0,
         cp: 0,
         x: grup.position.x,
@@ -126,7 +135,7 @@ export class Armada {
     dt: number,
     jalur: HasilJalur,
     gerbang: Gerbang[],
-    _pemain: { x: number; z: number },
+    pemain: { x: number; z: number },
     dijeda: boolean,
   ): PesertaBalap[] {
     if (dijeda || jalur.titik.length < 2) {
@@ -166,6 +175,19 @@ export class Armada {
       const tinggi = this.tinggiJalan(x, z, THREE.MathUtils.lerp(dasar.y, depan.y, u))
       mobil.grup.position.set(x, tinggi + 0.025, z)
       mobil.grup.rotation.y = Math.atan2(-dasar.dx, -dasar.dz) + mobil.sudutDrift
+      if (mobil.laju > 3 && Math.hypot(x - pemain.x, z - pemain.z) < 110) {
+        const slip = THREE.MathUtils.smoothstep(Math.abs(mobil.sudutDrift), 0.05, 0.48)
+        mobil.emisiAsap += dt * (2.5 + 10 * slip)
+        if (mobil.emisiAsap >= 1) {
+          mobil.emisiAsap %= 1
+          const sin = Math.sin(mobil.grup.rotation.y)
+          const cos = Math.cos(mobil.grup.rotation.y)
+          for (const sisi of [-0.8, 0.8]) {
+            this.asap.tiup(x + 1.35 * sin + sisi * cos, tinggi + 0.14,
+              z + 1.35 * cos - sisi * sin, -dasar.dx, -dasar.dz, 0.24 + 0.72 * slip)
+          }
+        }
+      }
       for (const roda of mobil.roda) roda.rotation.x -= mobil.laju * dt / 0.34
       if (gerbang.length) {
         const g = gerbang[mobil.cp % gerbang.length]
