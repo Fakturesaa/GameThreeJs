@@ -44,6 +44,7 @@ export interface KontrolMobil {
   akhiriSinematik: () => void
   aturUlang: () => void
   setJeda: (jeda: boolean) => void
+  asapBan: Pick<AsapBan, 'tiup'>
   kembaliKeLobi: () => void
   terapkanSpek: (spek: SpekGarasi) => void
   gantiKamera: () => void
@@ -785,6 +786,7 @@ export async function setupMobil(
       mobil.position.set(posX, tinggiMobil, posZ)
     },
     grup: mobil,
+    asapBan: asap,
     setVolume(volume): void { suaraMesin.volume = THREE.MathUtils.clamp(volume, 0, 1) },
 
     update(delta: number, kamera: THREE.PerspectiveCamera, stik = netral): void {

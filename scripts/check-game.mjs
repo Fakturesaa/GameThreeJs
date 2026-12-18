@@ -93,7 +93,11 @@ langkahGigi(gear, 0.05, 20, true, false, false, false, 55)
 assert.equal(gear.indeks, 2)
 assert.equal(langkahGigi(gear, 0.05, -3, false, false, false, false, 55).nama, 'R')
 
-const ai = new Armada()
+let asapTipis = 0, asapDrift = 0
+const ai = new Armada({ tiup(_x, _y, _z, _dx, _dz, kekuatan) {
+  if (kekuatan < 0.3) asapTipis++
+  if (kekuatan > 0.6) asapDrift++
+} })
 const objekSebelumAI = new Set(scene.children)
 await ai.siapkan(scene, 3, route, track, 7)
 const bot = scene.children.filter(obj => !objekSebelumAI.has(obj))
@@ -131,7 +135,7 @@ let raceSeconds = 0
 for (let i = 0; i < 16000; i++) {
   raceSeconds += 0.05
   const sebelum = ai.titik()
-  racers = ai.perbarui(0.05, route, gates, { x: 9999, z: 9999 }, false)
+  racers = ai.perbarui(0.05, route, gates, sebelum[0], false)
   for (const [j, obj] of bot.entries()) {
     const dx = obj.position.x - sebelum[j].x, dz = obj.position.z - sebelum[j].z
     if (Math.hypot(dx, dz) < 0.5) continue
@@ -147,6 +151,7 @@ for (let i = 0; i < 16000; i++) {
 assert(racers.every(p => p.lap === 5), JSON.stringify(racers))
 assert(drift.length === 3 && drift.every(d => d.kiri > 10 && d.kanan > 10 && d.lurusLagi), 'Semua bot drift dua arah dan kembali lurus')
 assert(raceSeconds < 600, 'Hard AI should average over 120 km/h across five laps')
+assert(asapTipis > 0 && asapDrift > 0, 'Bot menghasilkan asap tipis saat melaju dan asap tebal saat drift')
 ai.bersihkan(scene)
 assert.equal(ai.titik().length, 0)
 console.log('PASS: route 4 km, checkpoints, Time Attack 3 laps, AI race 5 laps, win/loss, safe grid, body collisions, Hard pace, pause, Free Drive, Drift Challenge, gearbox and cleanup.')
