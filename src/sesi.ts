@@ -1,3 +1,4 @@
+import { namaLevel, nomorLevel, petaLevel, selesaikanLevel } from './level.ts'
 import * as THREE from 'three'
 import { pasangStik } from './stik.ts'
 import { NAMA_KAMERA } from './jenis.ts'
@@ -20,7 +21,7 @@ const NAMA: Record<ModeSesi, string> = {
 const DESKRIPSI: Partial<Record<ModeSesi, string>> = {
   manual: 'Jelajahi lintasan dan latihan drift tanpa lawan.',
   showcase: 'Demo drift sinematik di Arena. Tekan WASD untuk mengambil alih.',
-  time: '3 lap di Teluk Selatan. Lewati checkpoint berurutan dan kejar rekor lap beserta ghost-mu.',
+  time: '3 lap di sirkuit pilihanmu. Lewati checkpoint berurutan dan kejar rekor lap beserta ghost-mu.',
   drift: '90 detik untuk mengumpulkan poin. Pertahankan sudut dan combo untuk mencapai target.',
   lawan: '5 lap melawan 3 pembalap AI tingkat Hard di Sirkuit Teluk Selatan.',
   daring: 'Balapan 2–4 pemain. Masukkan kode room yang sama; host memulai bersama. Server harus aktif.',
@@ -30,9 +31,9 @@ const teks = (id: string, value: string) => { const target = el(id); if (target.
 
 export function pasangSesi(opsi: {
   scene: THREE.Scene; mobil: KontrolMobil; kamera: THREE.PerspectiveCamera
+  pilihPeta: (peta: Peta) => Promise<boolean>
   renderer?: THREE.WebGLRenderer
   peta: () => Peta; lintasan: () => Lintasan; jalur: () => HasilJalur
-  pilihPeta: (peta: Peta) => Promise<void>
 }) {
   const { scene, mobil, kamera } = opsi
   const menu = el('menu-awal')
@@ -72,6 +73,7 @@ export function pasangSesi(opsi: {
     </section>
     <section id="hasil-sesi" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Hasil sesi" hidden>
       <div class="kartu-sesi"><small>SESSION COMPLETE</small><h2 id="judul-hasil"></h2><p id="detail-hasil"></p><ol id="peringkat-hasil"></ol>
+        <button id="lanjut-level" class="menu-start" hidden></button>
         <button id="ulang-hasil" class="menu-start">COBA LAGI</button><button id="lobi-hasil" class="menu-settings">KEMBALI KE LOBI</button></div>
     </section>
     <section id="lobi-room" class="overlay-sesi" role="dialog" aria-label="Room multiplayer" hidden>
@@ -116,10 +118,9 @@ export function pasangSesi(opsi: {
 
   pilihan.addEventListener('change', () => {
     const dipilih = pilihan.value as ModeSesi
-    teks('deskripsi-sesi', DESKRIPSI[dipilih] ?? '')
+    teks('deskripsi-sesi', dipilih === 'lawan' ? '5 lap melawan 3 pembalap AI. Finis pertama untuk membuka level berikutnya.' : DESKRIPSI[dipilih] ?? '')
     el('pilihan-room').hidden = dipilih !== 'daring'
     tombolMulai.querySelector('span')!.textContent = dipilih === 'daring' ? 'Masuk room' : dipilih === 'showcase' ? 'Tonton drift' : 'Mulai balap'
-    if (['time', 'lawan', 'daring'].includes(dipilih) && opsi.peta() !== 'teluk') void opsi.pilihPeta('teluk')
   })
   pilihan.dispatchEvent(new Event('change'))
 
@@ -154,14 +155,18 @@ export function pasangSesi(opsi: {
     balapan.mulai(mode, p.x, p.z, hitung)
     status = balapan.perbarui(0, p.x, p.y, p.z, p.rot, mobil.drift.skor, [], true)
   }
-  async function mulaiSesi(): Promise<void> {
+  async function mulaiSesi(petaBerikut?: Peta): Promise<void> {
     if (sibuk) return
     sibuk = true
+    if (petaBerikut) kembali()
+    menu.inert = true
     tombolMulai.disabled = true
     try {
+      if (petaBerikut && !await opsi.pilihPeta(petaBerikut)) {
+        menu.inert = false
+        return
+      }
       mode = pilihan.value as ModeSesi
-      if (['time', 'lawan', 'daring'].includes(mode) && opsi.peta() !== 'teluk') await opsi.pilihPeta('teluk')
-      if (['time', 'lawan', 'daring'].includes(mode) && !opsi.lintasan().batasFisik) throw new Error('Sirkuit belum siap. Pilih ulang Sirkuit Teluk Selatan.')
       aktif = false
       daring.putus(); armada.bersihkan(scene)
       mobil.kembaliKeLobi()
@@ -173,7 +178,7 @@ export function pasangSesi(opsi: {
         const grid = posisiGrid(opsi.lintasan(), jalur, mode === 'lawan' ? 3 : 0)
         mobil.pindah(grid.x, grid.z, grid.rot)
       }
-      if (mode === 'lawan') await armada.siapkan(scene, 3, jalur, opsi.lintasan())
+      if (mode === 'lawan') await armada.siapkan(scene, 3, jalur, opsi.lintasan(), nomorLevel(opsi.peta()))
       if (mode === 'time') await armada.siapkanHantu(scene)
       if (mode === 'daring') {
         await daring.sambung(el<HTMLInputElement>('kode-room').value, garasi.spek().nama, garasi.spek().cat)
@@ -197,7 +202,7 @@ export function pasangSesi(opsi: {
     } catch (error) {
       kembali()
       teks('status-peta', mode === 'daring' ? 'Gagal masuk room. Pastikan npm run server aktif. ' + String(error) : String(error))
-    } finally { sibuk = false; tombolMulai.disabled = false }
+    } finally { sibuk = false; if (menu.inert || !petaBerikut) tombolMulai.disabled = false }
   }
   daring.onMulai = at => {
     if (!aktif || !menunggu || mulaiDaringAt === at) return
@@ -217,6 +222,11 @@ export function pasangSesi(opsi: {
     const spawn = balapan.respawn()
     if (spawn) { mobil.pindah(spawn.x, spawn.z, spawn.arah); balapan.teleport(spawn.x, spawn.z) }
     return true
+  })
+  const lanjutLevel = el<HTMLButtonElement>('lanjut-level')
+  lanjutLevel.addEventListener('click', () => {
+    const berikut = petaLevel[nomorLevel(opsi.peta())]
+    if (!lanjutLevel.hidden && berikut) void mulaiSesi(berikut)
   })
   tombolMulai.addEventListener('click', () => { void mulaiSesi() })
   for (const id of ['lobi-sesi', 'lobi-hasil', 'keluar-room']) el(id).addEventListener('click', kembali)
@@ -282,12 +292,22 @@ export function pasangSesi(opsi: {
       try { best = Math.max(best, Number(localStorage.getItem(key)) || 0); localStorage.setItem(key, String(best)) } catch { /* Opsional. */ }
       detail = 'Skor ' + Math.round(data.skor).toLocaleString() + ' / ' + data.target.toLocaleString() + ' · Rekor ' + best.toLocaleString()
     }
+    const level = nomorLevel(opsi.peta())
+    lanjutLevel.hidden = true
+    if (mode === 'lawan' && level && data.peserta[0]?.nama === 'KAMU' && data.peserta[0].lap >= data.lapTotal) {
+      selesaikanLevel(level)
+      if (level < petaLevel.length) {
+        lanjutLevel.textContent = `Lanjut ke Level ${level + 1}`
+        lanjutLevel.hidden = false
+      }
+      detail += level < petaLevel.length ? ` - Level ${level + 1} terbuka` : ' - Semua level selesai'
+    }
     teks('detail-hasil', detail)
     peringkat('peringkat-hasil', data)
     el('peringkat-hasil').hidden = !['lawan', 'daring'].includes(mode)
     el('ulang-hasil').hidden = mode === 'daring'
     el('hasil-sesi').hidden = false
-    el('lobi-hasil').focus()
+    ;(lanjutLevel.hidden ? el('lobi-hasil') : lanjutLevel).focus()
   }
   return {
     update(dt: number): void {
@@ -340,7 +360,7 @@ export function pasangSesi(opsi: {
       teks('kamera-sesi', mobil.drift.transmisi.toUpperCase() + ' · ' + NAMA_KAMERA[mobil.drift.kamera].toUpperCase())
       el('isi-rpm').style.width = Math.min(100, mobil.drift.rpm / 76) + '%'
       el('panel-rpm').classList.toggle('redline', mobil.drift.rpm > 6900)
-      teks('judul-minimap', opsi.peta() === 'teluk' ? 'TELUK SELATAN' : 'ARENA DRIFT')
+      teks('judul-minimap', namaLevel[nomorLevel(opsi.peta()) - 1] ?? (opsi.peta() === 'teluk' ? 'TELUK SELATAN' : 'ARENA DRIFT'))
       teks('lap-sesi', mode === 'drift' ? 'DRIFT CHALLENGE' : 'LAP ' + status.lap + ' / ' + status.lapTotal)
       teks('cp-sesi', mode === 'drift' ? '90 DETIK' : 'CP ' + status.cp + ' / ' + status.cpTotal)
       teks('timer-sesi', formatWaktuBalap(mode === 'drift' ? status.sisa : status.waktuLap))

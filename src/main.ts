@@ -1,3 +1,4 @@
+import { levelTerbuka, petaLevel, nomorLevel, tampilkanLevel } from './level.ts'
 ﻿import './style.css'
 import './mobile.css'
 import './garasi.css'
@@ -35,6 +36,7 @@ const resolusiGrafik = document.querySelector<HTMLSelectElement>('#resolusi-graf
 const bayanganGrafik = document.querySelector<HTMLInputElement>('#bayangan-grafik')
 const fpsGrafik = document.querySelector<HTMLInputElement>('#fps-grafik')
 const tombolMulai = document.querySelector<HTMLButtonElement>('#mulai-arena')!
+tampilkanLevel()
 const kartuPeta = document.querySelectorAll<HTMLButtonElement>('[data-peta]')
 const sesi = document.querySelector<HTMLSelectElement>('#sesi')!
 const statusPeta = document.querySelector<HTMLElement>('#status-peta')!
@@ -306,8 +308,25 @@ async function mulai(): Promise<void> {
   renderer.shadowMap.enabled = bayanganGrafik?.checked ?? true
 
   const arena = siapkanPeta(dunia.model)
+  const jalurArena = arena.jalur.titik
+  const marka = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, .025, .22),
+    new THREE.MeshStandardMaterial({ color: 0xf4d98a }), jalurArena.length)
+  const penanda = new THREE.Object3D()
+  for (let i = 0; i < jalurArena.length; i += 2) {
+    const t = jalurArena[i]
+    for (const [j, offset] of [-7, 7].entries()) {
+      penanda.position.set(t.x - t.dz * offset, t.y + .035, t.z + t.dx * offset)
+      penanda.rotation.y = Math.atan2(-t.dz, t.dx)
+      penanda.updateMatrix()
+      marka.setMatrixAt(i + j, penanda.matrix)
+    }
+  }
+  // Jalur sudah dalam koordinat dunia, termasuk pemusatan model.
+  marka.matrixAutoUpdate = false
+  marka.matrix.copy(arena.model.matrixWorld).invert()
+  arena.model.add(marka)
   let aktif = arena
-  let teluk: Promise<typeof arena> | undefined
+  const cache = new Map<Peta, Promise<typeof arena>>()
   const mobil = await setupMobil(scene, arena.lintasan, {
     permukaan,
     renderer,
@@ -316,14 +335,15 @@ async function mulai(): Promise<void> {
   })
   let pilihan: Peta = 'arena'
   async function pilihPeta(peta: Peta) {
+    const level = nomorLevel(peta)
+    if (level && !levelTerbuka(level)) return false
     pilihan = peta
     tombolMulai.disabled = true
-    sesi.options[1].disabled = peta === 'teluk'
     for (const item of Array.from(sesi.options)) {
-      item.hidden = item.disabled || (peta === 'arena' && ['time','lawan','daring'].includes(item.value))
+      item.disabled = (item.value === 'showcase' && peta !== 'arena') || (item.value === 'daring' && peta !== 'teluk')
+      item.hidden = item.disabled
     }
-    if (peta === 'teluk' && sesi.value === 'showcase') sesi.value = 'manual'
-    if (peta === 'arena' && ['time', 'lawan', 'daring'].includes(sesi.value)) sesi.value = 'manual'
+    sesi.value = 'lawan'
     kartuPeta.forEach(kartu => {
       const dipilih = kartu.dataset.peta === peta
       kartu.classList.toggle('aktif', dipilih)
@@ -331,20 +351,20 @@ async function mulai(): Promise<void> {
     })
     statusPeta.textContent = ''
     let berikut = arena
-    if (peta === 'teluk') {
-      statusPeta.textContent = 'Memuat Sirkuit Teluk Selatan…'
+    if (peta !== 'arena') {
+      statusPeta.textContent = 'Memuat sirkuit…'
       try {
-        teluk ??= muatLintasan('teluk').then(siapkanPeta)
-        berikut = await teluk
+        if (!cache.has(peta)) cache.set(peta, muatLintasan(peta).then(siapkanPeta))
+        berikut = await cache.get(peta)!
       } catch (error) {
-        teluk = undefined
+        cache.delete(peta)
         if (pilihan === peta) statusPeta.textContent = 'Gagal memuat sirkuit. Klik kartunya untuk mencoba lagi.'
         console.error(error)
-        return
+        return false
       }
     }
     // Abaikan hasil muat lama jika pemain sudah memilih lintasan lain.
-    if (pilihan !== peta) return
+    if (pilihan !== peta) return false
     if (aktif !== berikut) {
       scene.remove(aktif.model)
       scene.add(berikut.model)
@@ -354,15 +374,22 @@ async function mulai(): Promise<void> {
     statusPeta.textContent = ''
     tombolMulai.disabled = false
     sesi.dispatchEvent(new Event('change'))
+    return true
   }
   kartuPeta.forEach(kartu => kartu.addEventListener('click', () => {
-    void pilihPeta(kartu.dataset.peta === 'teluk' ? 'teluk' : 'arena')
+    const peta = petaLevel.find(id => id === kartu.dataset.peta)
+    if (peta) void pilihPeta(peta)
   }))
-  await pilihPeta('arena')
+  const menuLevel = document.querySelector<HTMLElement>('#level')!
+  for (const [id, arah] of [['level-prev', -1], ['level-next', 1]] as const) {
+    document.getElementById(id)!.onclick = () => menuLevel.scrollBy({ left: arah * menuLevel.clientWidth * .82, behavior: 'smooth' })
+  }
   const pengendali = pasangSesi({
     scene, mobil, kamera, renderer, peta: () => pilihan, lintasan: () => aktif.lintasan,
     jalur: () => aktif.jalur, pilihPeta,
   })
+
+  await pilihPeta('arena')
 
   // Tampilkan HUD dan singkirkan layar pemuatan setelah aset siap.
   hud.pemuatan?.classList.add('selesai')

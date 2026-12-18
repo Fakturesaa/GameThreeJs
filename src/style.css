@@ -907,52 +907,15 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
 @media(pointer:coarse) and (orientation:landscape) and (min-width:640px) {
   #panel-rpm { bottom:calc(22px + env(safe-area-inset-bottom)); }
 }
-
-/* Panel jeda arcade */
-#menu-jeda { background:rgb(13 5 24 / 55%); overflow:auto; }
-#menu-jeda .kartu-sesi {
-  --potong:polygon(4% 0,96% 2%,100% 21%,96% 61%,99% 97%,3% 100%,0 76%,2% 37%);
-  isolation:isolate; display:flex; flex-direction:column; align-items:center; gap:9px;
-  width:min(480px,100%); margin:auto; padding:clamp(24px,5vh,48px) clamp(25px,5vw,56px);
-  background:#fff; border:0; border-radius:0; clip-path:var(--potong); color:white;
-}
-#menu-jeda .kartu-sesi::before,#menu-jeda .kartu-sesi::after {
-  content:""; position:absolute; inset:4px; background:#140c1b; clip-path:var(--potong); z-index:-1; pointer-events:none;
-}
-#menu-jeda .kartu-sesi::after {
-  inset:9px;
-  background:radial-gradient(circle,#f939a938 1px,transparent 1.4px) 0 0/5px 5px,
-    repeating-conic-gradient(from 24deg at 12% 35%,transparent 0 19deg,#e20c832e 20deg 23deg,transparent 24deg 48deg),
-    linear-gradient(145deg,#9c106a,#451258 53%,#2d123f);
-}
-#menu-jeda .kartu-sesi > small { color:#fff; letter-spacing:.28em; font-weight:900; }
-#menu-jeda .kartu-sesi h2 {
-  padding:0; font:italic 1000 clamp(36px,7vw,62px)/1 system-ui,sans-serif; text-transform:uppercase;
-  letter-spacing:-.075em; color:#49fff0; transform:rotate(-3deg) skewX(-6deg);
-  paint-order:stroke fill; -webkit-text-stroke:4px #170b21; text-shadow:3px 5px #170b21,5px 6px #ff3ca0;
-}
-#menu-jeda #teks-jeda { text-align:center; color:#f6def4; max-width:32ch; margin:6px 0; }
-#menu-jeda .kartu-sesi > button:not(#bantuan-jeda) {
-  width:min(100%,285px); min-height:42px; margin:0; padding:8px; background:#fff7ff; color:#211027;
-  border:3px solid #160d1d; border-radius:0; box-shadow:3px 3px #180b20; transform:skewX(-7deg);
-  font:italic 900 clamp(14px,2vw,18px)/1.1 system-ui,sans-serif; letter-spacing:-.025em;
-  transition:transform .14s,background .14s,box-shadow .14s;
-}
-#menu-jeda #lanjut-sesi:not([hidden]) { background:#49fff0; }
-#menu-jeda .kartu-sesi > button:not(#bantuan-jeda):is(:hover,:focus-visible) {
-  transform:translateX(4px) skewX(-10deg) scale(1.035); background:#fff;
-  box-shadow:-5px 3px #ff3198,4px -2px #41ffed; outline:2px solid #160d1d;
-}
-#menu-jeda #bantuan-jeda { right:6%; top:3%; color:white; }
-#menu-jeda button[hidden] { display:none !important; }
-@media (prefers-reduced-motion:no-preference) {
-  #menu-jeda:not([hidden]) .kartu-sesi { animation:entriJeda .23s ease-out both; }
-  @keyframes entriJeda { from { opacity:0; transform:translateY(12px) rotate(-2deg) scale(.96); } }
-}
-@media (prefers-reduced-motion:reduce) {
-  #menu-jeda .kartu-sesi > button { transition:none !important; }
-}
-@media (max-height:520px) {
-  #menu-jeda .kartu-sesi { gap:5px; padding-block:17px; }
-  #menu-jeda .kartu-sesi h2 { font-size:32px; }
-}
+.nav-karier,.nav-karier div { display:flex; align-items:center; justify-content:space-between; gap:6px }
+.nav-karier strong { font:700 14px var(--font-hud); color:#eee }
+.nav-karier button { cursor:pointer; border:1px solid #ffffff38; border-radius:5px; color:white; background:#202633; padding:4px 10px }
+.daftar-level { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:#727989 transparent; padding:8px 1px }
+.kartu-level { flex:0 0 36%; scroll-snap-align:start; display:grid; text-align:left; gap:4px; color:#edf6ff; padding:12px; background:linear-gradient(140deg,#243747,#11151c); border:1px solid #8899ad52; border-radius:8px; cursor:pointer }
+.kartu-level small { font:700 10px monospace; letter-spacing:.13em }
+.kartu-level svg { width:100%; height:52px; fill:none; stroke:currentColor; stroke-width:3; stroke-linejoin:round }
+.kartu-level b { font:700 14px var(--font-hud) }
+.kartu-level span { font:500 11px var(--font-hud) }
+.kartu-level:disabled { color:#a7afbd; background:linear-gradient(130deg,#242935,#151821); cursor:default }
+.kartu-level.aktif { border-color:#ffb544; color:#ffcb74; background:linear-gradient(135deg,#4c351f,#201d1b) }
+@media(max-height:530px){.kartu-level{padding:6px}.kartu-level svg{height:28px}}

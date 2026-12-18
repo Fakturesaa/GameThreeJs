@@ -168,6 +168,11 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
     // Grid Teluk Selatan dalam koordinat GLB, sebelum model dipusatkan.
     lintasan.lebar = aspal.userData.width_m
     lintasan.panjang = aspal.userData.length_m
+    if (aspal.userData.start && aspal.userData.forward) {
+      lintasan.posisiAwal.fromArray(aspal.userData.start).applyMatrix4(aspal.matrixWorld)
+      lintasan.arahAwal.fromArray(aspal.userData.forward).applyMatrix4(aspal.matrixWorld).sub(lintasan.posisiAwal).normalize()
+      return lintasan
+    }
     lintasan.posisiAwal.set(74, 0, 255.71646).applyMatrix4(akar.matrixWorld)
     lintasan.arahAwal.set(1, 0, 0).transformDirection(akar.matrixWorld)
     lintasan.batasFisik = true

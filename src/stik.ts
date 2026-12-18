@@ -93,7 +93,11 @@ export function pasangStik() {
         pilihan.selectedIndex = (pilihan.selectedIndex + 1) % pilihan.length
         pilihan.dispatchEvent(new Event('change'))
       } else if (tekan(14) || tekan(15)) {
-        lobi.querySelector<HTMLButtonElement>(tekan(14) ? '[data-peta=arena]' : '[data-peta=teluk]')?.click()
+        const kartu = [...lobi.querySelectorAll<HTMLButtonElement>('[data-peta]:enabled')]
+        const i = kartu.findIndex(k => k.getAttribute('aria-pressed') === 'true')
+        const target = kartu[Math.max(0, Math.min(kartu.length - 1, i + (tekan(14) ? -1 : 1)))]
+        target?.click()
+        target?.scrollIntoView({block: 'nearest', inline: 'nearest'})
       } else if (tekan(12) || tekan(13)) {
         const opsi = [...sesi.options].filter(o => !o.hidden && !o.disabled)
         const i = opsi.findIndex(o => o.selected)
