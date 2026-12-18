@@ -72,14 +72,8 @@
   .teluk #kontrol-sentuh button { width: 14vw; height: 14vw; font-size: 14px; padding: 0; }
 }
 @media (max-height: 540px) {
-  .teluk #speedometer-container { height: 32px; bottom: 12px; right: calc(50% - 70px); width: 140px; }
-  .teluk .speedometer-face, .teluk .speedometer-bg { display: none; }
-  .teluk .speedometer-reading { bottom: 0; background: #0a0f16d9; border-radius: 6px; }
   .teluk #fps-monitor { bottom: 48px !important; }
 }
 @media (max-height: 540px) and (min-width: 560px) {
   #pesan-lap:not(:empty):not([hidden]) { top: 4px; }
-}
-@media (max-height: 540px) and (pointer: coarse) and (max-width: 640px) {
-  .teluk #speedometer-container { bottom: 104px; }
 }

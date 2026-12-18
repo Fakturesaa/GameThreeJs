@@ -58,7 +58,6 @@ export function pasangSesi(opsi: {
         <p id="target-sesi"></p><ol id="peringkat-sesi"></ol>
       </div>
       <figure id="panel-minimap"><canvas id="minimap" aria-label="Peta lintasan dan posisi mobil"></canvas><figcaption id="judul-minimap">LINTASAN</figcaption></figure>
-      <div id="panel-rpm" class="panel-race"><b id="gigi-sesi">1</b><div><span id="rpm-sesi">880 RPM</span><div class="meter-rpm"><i id="isi-rpm"></i></div><small id="kamera-sesi">AUTO · KEJAR</small></div></div>
       <div id="aksi-sesi"><button id="kamera-berikut" title="Ganti kamera (V)">KAMERA<span class="pintasan-keyboard"> · V</span></button><button id="jeda-sesi" title="Jeda (Esc)">JEDA<span class="pintasan-keyboard"> · ESC</span></button></div>
       <div id="pesan-sesi" role="status"></div>
     </div>
