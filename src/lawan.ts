@@ -15,6 +15,7 @@ interface MobilLawan {
   roda: THREE.Object3D[]
   indeks: number
   laju: number
+  sudutDrift: number
   lap: number
   cp: number
   x: number
@@ -92,6 +93,7 @@ export class Armada {
         roda,
         indeks,
         laju: 0,
+        sudutDrift: 0,
         lap: 0,
         cp: 0,
         x: grup.position.x,
@@ -141,6 +143,12 @@ export class Armada {
       const belok = 1 - (a.dx * b.dx + a.dz * b.dz)
       const target = this.faktorLaju * (mobil.nama === 'NORD' ? 45 : mobil.nama === 'SENJA' ? 43 : 41) * (1 - THREE.MathUtils.clamp(belok, 0, 1) * 0.45)
       mobil.laju += THREE.MathUtils.clamp(target - mobil.laju, -22 * dt, 10 * dt)
+      // Baca arah tikungan di depan mobil. Saat keluar, ban kembali mencengkeram bertahap.
+      const sudutBelok = Math.atan2(a.dz * b.dx - a.dx * b.dz, 1 - belok)
+      const intensitas = THREE.MathUtils.smoothstep(Math.abs(sudutBelok), 0.06, 0.62)
+        * THREE.MathUtils.smoothstep(mobil.laju, 7, 17)
+      const targetDrift = Math.sign(sudutBelok) * intensitas * 0.52
+      mobil.sudutDrift = THREE.MathUtils.damp(mobil.sudutDrift, targetDrift, 4, dt)
       const xLama = mobil.x
       const zLama = mobil.z
       mobil.indeks = (mobil.indeks + (mobil.laju * dt) / jarakTitik) % n
@@ -149,14 +157,15 @@ export class Armada {
       const u = mobil.indeks % 1
       const px = -dasar.dz
       const pz = dasar.dx
-      const x = THREE.MathUtils.lerp(dasar.x, depan.x, u) + px * mobil.offset
-      const z = THREE.MathUtils.lerp(dasar.z, depan.z, u) + pz * mobil.offset
+      const offset = mobil.offset + Math.sin(mobil.sudutDrift) * 1.4
+      const x = THREE.MathUtils.lerp(dasar.x, depan.x, u) + px * offset
+      const z = THREE.MathUtils.lerp(dasar.z, depan.z, u) + pz * offset
       mobil.x = x
       mobil.z = z
       mobil.jarakLap += Math.hypot(x - xLama, z - zLama)
       const tinggi = this.tinggiJalan(x, z, THREE.MathUtils.lerp(dasar.y, depan.y, u))
       mobil.grup.position.set(x, tinggi + 0.025, z)
-      mobil.grup.rotation.y = Math.atan2(-dasar.dx, -dasar.dz)
+      mobil.grup.rotation.y = Math.atan2(-dasar.dx, -dasar.dz) + mobil.sudutDrift
       for (const roda of mobil.roda) roda.rotation.x -= mobil.laju * dt / 0.34
       if (gerbang.length) {
         const g = gerbang[mobil.cp % gerbang.length]

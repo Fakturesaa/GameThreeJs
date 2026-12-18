@@ -94,7 +94,10 @@ assert.equal(gear.indeks, 2)
 assert.equal(langkahGigi(gear, 0.05, -3, false, false, false, false, 55).nama, 'R')
 
 const ai = new Armada()
+const objekSebelumAI = new Set(scene.children)
 await ai.siapkan(scene, 3, route, track, 7)
+const bot = scene.children.filter(obj => !objekSebelumAI.has(obj))
+const drift = bot.map(() => ({ kiri: 0, kanan: 0, lurusLagi: false }))
 assert.equal(ai.titik().length, 3)
 const grid = [...ai.titik(), posisiGrid(track, route, 3)]
 for (const [slot, p] of grid.entries()) {
@@ -127,11 +130,22 @@ let racers
 let raceSeconds = 0
 for (let i = 0; i < 16000; i++) {
   raceSeconds += 0.05
+  const sebelum = ai.titik()
   racers = ai.perbarui(0.05, route, gates, { x: 9999, z: 9999 }, false)
+  for (const [j, obj] of bot.entries()) {
+    const dx = obj.position.x - sebelum[j].x, dz = obj.position.z - sebelum[j].z
+    if (Math.hypot(dx, dz) < 0.5) continue
+    const beda = obj.rotation.y - Math.atan2(-dx, -dz)
+    const slip = Math.atan2(Math.sin(beda), Math.cos(beda))
+    if (slip > 0.2) drift[j].kiri++
+    if (slip < -0.2) drift[j].kanan++
+    if (drift[j].kiri && drift[j].kanan && Math.abs(slip) < 0.04) drift[j].lurusLagi = true
+  }
   if (i % 100 === 0) for (const p of ai.titik()) assert(cariPermukaanJalan(track, p.x, p.z, 0.1))
   if (racers.every(p => p.lap === 5)) break
 }
 assert(racers.every(p => p.lap === 5), JSON.stringify(racers))
+assert(drift.length === 3 && drift.every(d => d.kiri > 10 && d.kanan > 10 && d.lurusLagi), 'Semua bot drift dua arah dan kembali lurus')
 assert(raceSeconds < 600, 'Hard AI should average over 120 km/h across five laps')
 ai.bersihkan(scene)
 assert.equal(ai.titik().length, 0)
