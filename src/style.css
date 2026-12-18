@@ -971,3 +971,9 @@ body:is([data-mode=time],[data-mode=lawan],[data-mode=daring]) #telemetri { disp
   #menu-jeda .kartu-sesi { gap:5px; padding-block:17px; }
   #menu-jeda .kartu-sesi h2 { font-size:32px; }
 }
+#aksi-sesi > button:is(#kamera-berikut,#jeda-sesi) {
+  display:grid; place-content:center; justify-items:center; gap:3px;
+  min-width:44px; min-height:46px; padding:4px 8px;
+  font-size:10px; line-height:1; letter-spacing:.06em;
+}
+#aksi-sesi svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }

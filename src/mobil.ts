@@ -868,7 +868,7 @@ export async function setupMobil(
             0.72,
           )
       kemudiRoda += (targetKemudi * (tuning.steering / 40) - kemudiRoda) * (1 - Math.exp(-11 * dt))
-
+  
       const spinTambahan = driftFactor * (modeSinematik ? 46 : 38) *
         THREE.MathUtils.clamp(kecepatanAbs / 16, 0, 1.4)
       sudutRodaDepan = kecepatanTampil

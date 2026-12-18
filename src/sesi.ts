@@ -58,7 +58,16 @@ export function pasangSesi(opsi: {
         <p id="target-sesi"></p><ol id="peringkat-sesi"></ol>
       </div>
       <figure id="panel-minimap"><canvas id="minimap" aria-label="Peta lintasan dan posisi mobil"></canvas><figcaption id="judul-minimap">LINTASAN</figcaption></figure>
-      <div id="aksi-sesi"><button id="kamera-berikut" title="Ganti kamera (V)">KAMERA<span class="pintasan-keyboard"> · V</span></button><button id="jeda-sesi" title="Jeda (Esc)">JEDA<span class="pintasan-keyboard"> · ESC</span></button></div>
+      <div id="aksi-sesi">
+        <button id="kamera-berikut" aria-label="Ganti kamera" aria-keyshortcuts="V" title="Ganti kamera (V)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>V</span>
+        </button>
+        <button id="jeda-sesi" aria-label="Menu jeda" aria-keyshortcuts="Escape" title="Menu jeda (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <span>ESC</span>
+        </button>
+      </div>
       <div id="pesan-sesi" role="status"></div>
     </div>
     <section id="menu-jeda" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Menu jeda" hidden>
