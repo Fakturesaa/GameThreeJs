@@ -1,5 +1,5 @@
 import { levelTerbuka, petaLevel, nomorLevel, tampilkanLevel } from './level.ts'
-﻿import './style.css'
+import './style.css'
 import './mobile.css'
 import './garasi.css'
 import '@fontsource/barlow/latin-600.css'
@@ -398,6 +398,20 @@ async function mulai(): Promise<void> {
     }
   })
 }
+
+// Toggle HUD dengan tombol T
+let hudTersembunyi = false
+window.addEventListener('keydown', (e) => {
+  if (e.key === 't' || e.key === 'T') {
+    hudTersembunyi = !hudTersembunyi
+    const visibility = hudTersembunyi ? 'hidden' : 'visible'
+    // Semua elemen HUD yang tampil saat bermain
+    for (const id of ['lapisan-hud', 'hud-sesi', 'hud-sirkuit', 'vignette', 'kontrol-sentuh']) {
+      const el = document.getElementById(id)
+      if (el) el.style.visibility = visibility
+    }
+  }
+})
 
 window.addEventListener('resize', () => {
   kamera.aspect = window.innerWidth / window.innerHeight
