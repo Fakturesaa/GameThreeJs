@@ -1,7 +1,7 @@
 import rute from './ruteLevel.json'
 export const petaLevel = ['arena', 'level2', 'level3', 'level4', 'level5', 'level6', 'teluk'] as const
 export type PetaLevel = typeof petaLevel[number]
-export const namaLevel = ['Arena Drift', 'Tanjung Bahari', 'Bukit Kincir', 'Danau Kuil', 'Ngarai Merah', 'Hutan Alpine', 'Mandalika']
+export const namaLevel = ['Arena Drift', 'Ngarai Senja', 'Puncak Es', 'Kota Neon', 'Laguna Raya', 'Celah Fajar', 'Mandalika']
 export function nomorLevel(peta: string) {
   return petaLevel.findIndex(id => id === peta) + 1
 }

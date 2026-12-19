@@ -11,7 +11,9 @@ globalThis.self=globalThis
 globalThis.window=new EventTarget()
 const gradient={addColorStop(){}}
 const ctx=new Proxy({}, {get:()=>()=>gradient})
-globalThis.document={querySelectorAll:()=>[],addEventListener(){},createElement:()=>({getContext:()=>ctx})}
+globalThis.HTMLElement=class {}
+const canvas=Object.assign(new EventTarget(),{style:{}})
+globalThis.document={body:{classList:{toggle(){}}},querySelector:()=>canvas,querySelectorAll:()=>[],addEventListener(){},createElement:()=>({getContext:()=>ctx})}
 globalThis.createImageBitmap=async()=>({width:512,height:512})
 GLTFLoader.prototype.loadAsync=function(url){
   const bytes=readFileSync(new URL('../public'+url,import.meta.url))
@@ -104,6 +106,14 @@ for(const offset of [0,6.8,-6.8])lap(offset,14)
 for(const offset of [8.4,-8.4])lap(offset,22)
 
 // Aim at the outer straight guardrail, first perpendicular and then oblique.
+// Gravel also reduces speed before contact. Detect the guardrail itself.
+const solve=walls.selesaikan
+let hit=false
+walls.selesaikan=(...args)=>{
+  const result=solve(...args)
+  hit ||= result.menabrak
+  return result
+}
 const grid=track.posisiAwal.clone()
 for(const angle of [Math.PI/2,.3]){
   for(const k of [...held])key(k,false)
@@ -114,11 +124,12 @@ for(const angle of [Math.PI/2,.3]){
   key('w',true)
   let contact=false
   for(let i=0;i<140;i++){
+    hit=false
     const before=car.kecepatan
     car.update(.05,camera)
     const offset=car.posisi.z-grid.z
     assert(offset<20)
-    if(car.kecepatan>=before)continue
+    if(!hit)continue
     assert(offset>16 && offset<19)
     console.log({angle,offset,before,after:car.kecepatan})
     if(angle===Math.PI/2){

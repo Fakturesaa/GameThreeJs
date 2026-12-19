@@ -59,11 +59,7 @@
   .tujuan-lap { padding-top: 2px; }
   .teluk #pengaturan-grafik { top: 114px; right: 8px; }
   .teluk #telemetri { display: none; }
-  .teluk #speedometer-container { right: 12px; bottom: 36px; }
   #pesan-lap:not(:empty):not([hidden]) { top: 148px; font-size: 11px; }
-}
-@media (pointer: coarse) {
-  .teluk #speedometer-container { bottom: calc(136px + env(safe-area-inset-bottom)); }
 }
 @media (pointer: coarse) and (max-width: 510px) {
   .teluk #kontrol-sentuh .grup { gap: 4px; }

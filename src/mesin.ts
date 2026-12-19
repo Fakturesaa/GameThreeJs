@@ -4,12 +4,12 @@ const RASIO = [0, 3.55, 2.43, 1.82, 1.48, 1.27, 1.01]
 const AKHIR = 3.8
 const REDUKSI_MUNDUR = 14.11
 const REDUKSI_ACUAN_TORSI = 11.205
-const RPM_NAIK = 7350
+export const RPM_NAIK = 7350
 const DURASI_REM_MESIN = .45
 const WAKTU_MASUK_REM = .14
 const WAKTU_LEPAS_REM = .19
 const JEJARI = 0.33
-const REDLINE = 7600
+export const REDLINE = 7600
 const IDLE = 880
 const RAD_KE_RPM = 60 / (Math.PI * 2)
 

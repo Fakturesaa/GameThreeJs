@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 140" fill="#fafaf3" fill-rule="evenodd">
+  <title>Drift Arena</title>
+  <g transform="translate(38 2) skewX(-15)">
+    <path d="M0 0h48l12 11v40L48 63H0zm21 15v33h14l4-4V19l-4-4zM66 0h50l10 10v24l-10 9 11 20h-23L94 45h-7v18H66zm21 15v15h15l3-3v-9l-3-3zM132 0h21v63h-21zM159 0h55v16h-34v10h29v15h-29v22h-21zM219 0h63v16h-21v47h-21V16h-21z"/>
+    <path d="M268 25h25v6h-25zm0 11h19v5h-19zm0 10h13v4h-13z"/>
+    <path fill="#e3fc35" transform="translate(0 69)" d="M-1 63 14 0h38l13 63H43l-2-11H23l-2 11zm27-25h12l-4-23h-3zM69 0h46l10 10v24l-10 9 11 20h-22L94 45h-5v18H69zm20 15v15h13l3-3v-9l-3-3zM131 0h51v15h-31v9h27v14h-27v10h31v15h-51zM188 0h21l17 31V0h19v63h-20l-18-31v31h-19zM249 63l15-63h37l14 63h-22l-2-11h-19l-2 11zm26-25h13l-5-23h-3z" />
+  </g>
+</svg>

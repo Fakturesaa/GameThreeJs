@@ -160,181 +160,6 @@
       color: var(--teks-redup);
     }
 
-    /* Speedometer Styles */
-    .speedometer-container {
-      position: fixed;
-      bottom: 40px;
-      right: 40px;
-      width: 160px;
-      height: 160px;
-      z-index: 10;
-      pointer-events: none;
-    }
-
-    .speedometer {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    .speedometer-bg {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: linear-gradient(135deg, rgba(12, 14, 19, 0.9), rgba(9, 11, 16, 0.85));
-      border: 3px solid rgba(255, 180, 46, 0.3);
-      box-shadow: 
-        0 8px 32px rgba(0, 0, 0, 0.6),
-        inset 0 2px 8px rgba(255, 255, 255, 0.05);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-
-    .speedometer-face {
-      position: absolute;
-      width: 80%;
-      height: 80%;
-      top: 10%;
-      left: 10%;
-      border-radius: 50%;
-      background: rgba(5, 7, 11, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      overflow: hidden;
-    }
-
-    .speedometer-needle {
-      position: absolute;
-      width: 45%;
-      height: 3px;
-      background: linear-gradient(90deg, var(--aksen), #ff7a1f);
-      top: 50%;
-      left: 50%;
-      transform-origin: left center;
-      transform: rotate(-120deg);
-      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-      z-index: 2;
-      border-radius: 2px;
-      box-shadow: 0 0 6px rgba(255, 180, 46, 0.6);
-    }
-
-    .speedometer-needle::after {
-      content: '';
-      position: absolute;
-      width: 10px;
-      height: 10px;
-      background: #333;
-      border: 2px solid var(--aksen);
-      border-radius: 50%;
-      top: -4px;
-      left: -5px;
-      box-shadow: 0 0 12px var(--aksen);
-    }
-
-    .speedometer-center {
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      background: #1a1208;
-      border: 2px solid var(--aksen);
-      border-radius: 50%;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 3;
-      box-shadow: 
-        0 0 10px rgba(0, 0, 0, 0.8),
-        inset 0 1px 2px rgba(255, 255, 255, 0.2);
-    }
-
-    .speedometer-reading {
-      position: absolute;
-      bottom: -35px;
-      left: 0;
-      width: 100%;
-      text-align: center;
-      font-family: var(--font-angka);
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--teks);
-      text-shadow: 
-        0 2px 10px rgba(0, 0, 0, 0.6),
-        0 0 8px rgba(255, 180, 46, 0.3);
-    }
-
-    .speedometer-reading small {
-      font-size: 16px;
-      color: var(--aksen);
-      font-weight: 700;
-      margin-left: 6px;
-      opacity: 0.9;
-    }
-
-    .speedometer-markings {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-    }
-
-    .marking {
-      position: absolute;
-      width: 1px;
-      height: 6px;
-      background: rgba(255, 255, 255, 0.2);
-      left: 50%;
-      top: 50%;
-      transform-origin: center center;
-    }
-
-    .marking.major {
-      height: 10px;
-      background: rgba(255, 255, 255, 0.4);
-    }
-
-    .marking-label {
-      position: absolute;
-      color: var(--teks-redup);
-      font-size: 9px;
-      font-weight: 600;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-      white-space: nowrap;
-      opacity: 0.8;
-      line-height: 1;
-    }
-
-    .speedometer-arc {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      border-top-color: rgba(255, 180, 46, 0.15);
-      border-right-color: rgba(255, 180, 46, 0.1);
-      border-bottom-color: transparent;
-      border-left-color: transparent;
-      transform: rotate(30deg);
-    }
-
-    @media (max-width: 780px) {
-      .speedometer-container {
-        bottom: 20px;
-        right: 20px;
-        width: 140px;
-        height: 140px;
-      }
-      
-      .speedometer-reading {
-        font-size: 24px;
-        bottom: -30px;
-      }
-      
-      .speedometer-reading small {
-        font-size: 14px;
-      }
-    }
   </style>
 </head>
 <body>
@@ -347,18 +172,32 @@
   <div id="transisi"></div>
 
   <main id="menu-awal" aria-label="Lobby">
-    <header class="menu-top">
-      <span class="menu-brand"><i aria-hidden="true"></i>DRIFT <em>ARENA</em></span>
-      <nav class="menu-actions" aria-label="Opsi lobi">
-        <button id="buka-pengaturan" class="menu-settings" aria-label="Pengaturan" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
-          <span>Pengaturan</span>
+    <div class="kondisi-lobi" aria-label="Kondisi lintasan">
+      <button id="ganti-waktu" title="Ganti waktu" aria-label="Ganti waktu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+        <span></span>
+      </button>
+      <button id="ganti-cuaca" title="Ganti cuaca" aria-label="Ganti cuaca">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span>
+      </button>
+    </div>
+    <div class="grid-home">
+      <h1 class="game-logo"><img src="/drift-arena.svg" alt="Drift Arena"></h1>
+      <div class="pilih-aksi">
+        <button id="mulai-arena" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3m0 1c6-4 10 4 17 0v11c-7 4-11-4-17 0"/><path fill="currentColor" stroke="none" d="M4 4h5v5H4zm5 5h4v5H9zm4-4h4v5h-4zm4 5h4v5h-4z"/></svg>
+          <span>Mulai balap</span><svg class="go" viewBox="0 0 28 24" aria-hidden="true"><path d="m3 3 8 9-8 9m11-18 8 9-8 9"/></svg>
         </button>
-      </nav>
-    </header>
-    <section class="menu-copy">
-      <p class="menu-eyebrow">LOBI PEMBALAP</p>
-      <h1>Pilih <em>lintasan</em></h1>
+        <button id="atur-balap" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>Atur balap</button>
+        <div class="menu-actions">
+          <button id="buka-pengaturan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.8 2.6-2.1 1.2-2.6-.6-2 3.5 1.9 2v2.6l-1.9 2 2 3.5 2.6-.6 2.1 1.2L10 22h4l.8-2.6 2.1-1.2 2.6.6 2-3.5-1.9-2v-2.6l1.9-2-2-3.5-2.6.6-2.1-1.2L14 2Z"/><circle cx="12" cy="12" r="3.5"/></svg>Pengaturan</button>
+        </div>
+      </div>
+    </div>
+    <button id="event-aktif" aria-haspopup="dialog"><svg viewBox="0 0 120 76" aria-hidden="true"><path/></svg><span><small></small><b></b></span></button>
+    <div class="menu-car"><div><small>Mobil aktif</small><b></b></div><span class="car-spec"></span></div>
+    <dialog id="setup-balap" aria-labelledby="judul-balap">
+      <div class="setup-head"><h2 id="judul-balap">Atur balap</h2><button id="simpan-balap" aria-label="Kembali ke menu">Kembali <span>×</span></button></div>
       <div class="nav-karier"><strong>Kejuaraan sirkuit</strong><div><button id="level-prev" aria-label="Geser level ke kiri">&#8592;</button><button id="level-next" aria-label="Geser level ke kanan">&#8594;</button></div></div>
       <div id="level" class="daftar-level" role="group" aria-label="Pilih level balap"></div>
       <div class="pilihan-sesi">
@@ -374,8 +213,8 @@
           Waktu <kbd>L1</kbd>
           <select id="waktu-lintasan">
             <option value="pagi">Pagi</option>
-            <option value="siang" selected>Siang</option>
-            <option value="sore">Sore</option>
+            <option value="siang">Siang</option>
+            <option value="sore" selected>Sore</option>
             <option value="malam">Malam</option>
           </select>
         </label>
@@ -390,13 +229,9 @@
         </label>
       </div>
       <div id="status-peta" role="status"></div>
-      <button id="mulai-arena" class="menu-start" disabled><span>Mulai balap</span><svg viewBox="0 0 28 20" aria-hidden="true"><path d="m3 2 8 8-8 8m11-16 8 8-8 8"/></svg></button>
-      <div class="panduan-stik">← → Lintasan &nbsp; ↑ ↓ Mode &nbsp; ✕ Mulai<br>△ Garasi &nbsp; □ Pengaturan &nbsp; ○ Kembali</div>
-    </section>
-    <footer class="menu-footer">
-      <div class="menu-hint"><kbd>WASD</kbd> Kemudi <kbd>Spasi</kbd> Rem tangan <kbd>Esc</kbd> Jeda</div>
-      <div class="menu-car"><div><small>Pembalap</small><b></b></div><span class="car-spec"></span></div>
-    </footer>
+      <button id="konfirmasi-balap" class="menu-start">Selesai</button>
+    </dialog>
+    <div id="status-lobi" role="status"></div>
   </main>
 
   <div id="vignette"></div>
@@ -421,27 +256,38 @@
       </div>
     </div>
 
-    <!-- SPEEDOMETER BULAT -->
-    <div id="speedometer-container" class="speedometer-container">
-      <div class="speedometer">
-        <div class="speedometer-bg"></div>
-        <div class="speedometer-face">
-          <div id="speedometer-needle" class="speedometer-needle"></div>
-          <div class="speedometer-center"></div>
-          <div class="speedometer-markings" id="speedometer-markings"></div>
-        </div>
-        <div id="speedometer-reading" class="speedometer-reading">0<small>km/h</small></div>
-        <div id="panel-rpm" role="group" aria-label="Transmisi dan RPM">
-          <b id="gigi-sesi">1</b>
-          <div>
-            <span id="rpm-sesi">880 RPM</span>
-            <div class="meter-rpm"><i id="isi-rpm"></i></div>
-            <small id="kamera-sesi">AUTO · KEJAR</small>
-          </div>
-        </div>
-      </div>
+    <div id="speedometer-container">
+      <svg id="panel-rpm" viewBox="0 0 340 294" role="img" aria-labelledby="judul-instrumen">
+        <title id="judul-instrumen">Kecepatan, gigi, dan putaran mesin</title>
+        <defs>
+          <radialGradient id="bayang-meter">
+            <stop stop-color="#05080d" stop-opacity=".87"/>
+            <stop offset=".68" stop-color="#080c12" stop-opacity=".65"/>
+            <stop offset="1" stop-color="#080c12" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="kilau-meter" x1="0" y1="1" x2=".65" y2="0">
+            <stop stop-color="#99eb19"/><stop offset=".6" stop-color="#e3fc35"/><stop offset="1" stop-color="#f7ff98"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="170" cy="154" rx="183" ry="167" fill="url(#bayang-meter)"/>
+        <g id="skala-rpm" fill="none"></g>
+        <g id="jarum-rpm">
+          <path d="M170 53 163 5 177 5Z" fill="#ff4824"/>
+          <path d="M170 48 168 7 172 7Z" fill="white"/>
+        </g>
+        <g class="angka-meter" text-anchor="middle">
+          <g class="transmisi-meter">
+            <path d="M113 92H140L137 98H120ZM227 92H200L197 98H217Z"/>
+            <text id="gigi-sesi" x="166" y="112">1</text>
+            <text id="transmisi-sesi" x="193" y="86">AT</text>
+          </g>
+          <text id="laju-meter" x="165" y="202"><tspan id="nol-laju">00</tspan><tspan id="speedometer-reading">0</tspan></text>
+          <text class="unit-laju" x="172" y="229">KM/H</text>
+          <g id="lampu-rpm"></g>
+          <text id="rpm-sesi" x="170" y="279">880 RPM</text>
+        </g>
+      </svg>
     </div>
-
     <div id="telemetri">
       <div id="sudut-panel">
         <div class="angka-drift">
@@ -455,26 +301,7 @@
         <div id="status-sudut">Grip</div>
       </div>
 
-      <!-- Tersembunyi karena diganti speedometer bulat -->
-      <div id="kecepatan-panel" style="display: none;">
-        <div class="baris-kecepatan">
-          <span id="kecepatan">0</span>
-          <span class="unit-kecepatan">KM/H</span>
-        </div>
-        <div class="kaki-kecepatan">
-          <div class="label-kecepatan">SPEED</div>
-          <div id="gigi">1</div>
-        </div>
-        <div class="meter-kecepatan">
-          <i id="bar-kecepatan"></i>
-        </div>
-      </div>
     </div>
-
-    <!-- Hilangkan petunjuk, digantikan oleh F1 tutorial -->
-    <!-- <div id="petunjuk">
-      <b>W/A/S/D</b> = Drive • <b>Space</b> = Handbrake • <b>C</b> = Cinematic • <b>R</b> = Reset • <b>F1</b> = Help
-    </div> -->
   </div>
 
   <!-- TUTORIAL OVERLAY -->
@@ -567,19 +394,23 @@
 
     <dialog id="panel-grafik" aria-labelledby="judul-grafik">
       <form method="dialog"><h2 id="judul-grafik">Pengaturan</h2><button aria-label="Tutup pengaturan">×</button></form>
-      <label for="kualitas-grafik">Preset</label>
+      <div class="info-render"><span>GRAFIS</span><output id="status-render"></output></div>
+      <label for="kualitas-grafik">Kualitas grafis</label>
       <select id="kualitas-grafik">
         <option value="rendah">Hemat</option>
         <option value="sedang" selected>Seimbang</option>
         <option value="tinggi">Kualitas tinggi</option>
         <option value="kustom">Kustom</option>
       </select>
-      <label for="resolusi-grafik">Skala resolusi</label>
+      <label for="resolusi-grafik">Batas resolusi</label>
       <select id="resolusi-grafik">
-        <option value="0.75">75% (Performance)</option>
-        <option value="1" selected>100% (Balanced)</option>
-        <option value="2">200% (Quality)</option>
+        <option value="0.75">75%</option>
+        <option value="1" selected>100%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
       </select>
+      <label class="opsi-centang"><input type="checkbox" id="adaptif-grafik" checked />Resolusi adaptif</label>
+      <p id="info-adaptif">Menyesuaikan resolusi 3D untuk mengejar 60 FPS. HUD tetap tajam.</p>
       <label class="opsi-centang">
         <input type="checkbox" id="bayangan-grafik" checked />
         Bayangan
@@ -592,9 +423,9 @@
 
   <div id="kontrol-sentuh">
     <div class="grup grup-kiri">
-      <button data-kunci="r" class="reset-sentuh" aria-label="Kembalikan mobil ke lintasan">RESET</button>
-      <button data-kunci="a" aria-label="Belok kiri">←</button>
-      <button data-kunci="d" aria-label="Belok kanan">→</button>
+      <button data-kunci="r" class="reset-sentuh" aria-label="Kembalikan mobil ke lintasan"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+      <button data-kunci="a" aria-label="Belok kiri"><svg viewBox="0 0 24 24"><path d="m16 3-9 9 9 9"/></svg></button>
+      <button data-kunci="d" aria-label="Belok kanan"><svg viewBox="0 0 24 24"><path d="m8 3 9 9-9 9"/></svg></button>
     </div>
     <div class="grup grup-kanan">
       <button data-kunci=" " class="drift-sentuh" aria-label="Rem tangan untuk drift">DRIFT</button>
@@ -606,46 +437,6 @@
   <canvas id="game"></canvas>
 
   <script type="module" src="/src/main.ts"></script>
-  <script>
-    // Speedometer initialization - clean modern version
-    document.addEventListener('DOMContentLoaded', function() {
-      const markingsContainer = document.getElementById('speedometer-markings');
-      if (!markingsContainer) return;
-      
-      // Add decorative arc
-      const arc = document.createElement('div');
-      arc.className = 'speedometer-arc';
-      markingsContainer.parentElement.appendChild(arc);
-      
-      // Create markings (0-240 km/h)
-      const totalMarkings = 12; // Major markings every 20 km/h
-      const minorMarksPerMajor = 4; // 4 minor marks between each major
-      
-      for (let i = 0; i <= totalMarkings * minorMarksPerMajor; i++) {
-        const angle = 150 + (i * 240 / (totalMarkings * minorMarksPerMajor));
-        const isMajor = i % minorMarksPerMajor === 0;
-        
-        const marking = document.createElement('div');
-        marking.className = isMajor ? 'marking major' : 'marking';
-        marking.style.transform = `translate(-50%, -50%) rotate(${angle + 90}deg) translateY(-50px)`;
-        markingsContainer.appendChild(marking);
-        
-        // Add labels for major markings only
-        if (isMajor && i % (minorMarksPerMajor * 2) === 0) {
-          const speedValue = (i / minorMarksPerMajor) * 20;
-          if (speedValue <= 240) {
-            const label = document.createElement('div');
-            label.className = 'marking-label';
-            label.textContent = speedValue.toString();
-            const radians = angle * Math.PI / 180;
-            const radius = 39; // Keep labels inside the dial face.
-            label.style.left = `calc(50% + ${Math.cos(radians) * radius}px)`;
-            label.style.top = `calc(50% + ${Math.sin(radians) * radius}px)`;
-            markingsContainer.appendChild(label);
-          }
-        }
-      }
-    });
-  </script>
+
 </body>
 </html>

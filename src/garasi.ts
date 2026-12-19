@@ -686,7 +686,8 @@ export function pasangGarasi(
   tombol.type = 'button'
   tombol.id = 'buka-garasi'
   tombol.className = 'menu-settings'
-  tombol.textContent = 'Garasi'
+  tombol.setAttribute('aria-haspopup', 'dialog')
+  tombol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5v13H2ZM5 21V10h14v11M5 14h14M5 17.5h14"/></svg>Garasi'
   jangkar.prepend(tombol)
   tombol.addEventListener('click', buka)
   isiForm()

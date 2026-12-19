@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { bahanLevel, buatCermin, buatPartikel, cahayaLevel, temaLevel } from './bioma.ts'
 import { indukKerucut } from './kerucut.ts'
-import { buatHujan, CUACA, WAKTU, type Cuaca, type Waktu } from './atmosfer.ts'
+import { derau, detailAspal, kebasahan, kuatLampu, sorot } from './permukaan.ts'
+import { buatHujan, CUACA, type Cuaca, type Waktu } from './atmosfer.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const BERKAS_LINTASAN = {
@@ -17,8 +19,8 @@ const MATERIAL_DATAR = /grass|ground|asphalt|aspal|mark|sidewalk|tanah|rumput|^M
 
 export interface Dunia {
   model: THREE.Group
-  aturAtmosfer: (waktu: Waktu, cuaca: Cuaca) => void
-  perbarui: (target: THREE.Vector3, kamera: THREE.Camera, delta: number, resolusi: number) => void
+  aturAtmosfer: (waktu: Waktu, cuaca: Cuaca, peta: Peta, model: THREE.Group) => void
+  perbarui: (target: THREE.Vector3, kamera: THREE.Camera, delta: number, resolusi: number, rotasi: number) => void
 }
 
 function buatLangit() {
@@ -27,11 +29,13 @@ function buatLangit() {
     depthWrite: false,
     fog: false,
     uniforms: {
+      derau: { value: derau },
       warnaAtas: { value: WARNA_LANGIT_ATAS.clone() },
       warnaHorizon: { value: WARNA_KABUT.clone() },
       sinar: { value: new THREE.Color(0xffe8c8) },
       cerah: { value: 1 },
       malam: { value: false },
+      bukit: { value: true },
       warnaBawah: { value: new THREE.Color(0x8a7a5f) },
       arahMatahari: { value: ARAH_MATAHARI.clone() },
     },
@@ -50,7 +54,8 @@ function buatLangit() {
       uniform vec3 arahMatahari;
       uniform vec3 sinar;
       uniform float cerah;
-      uniform bool malam;
+      uniform bool malam, bukit;
+      uniform sampler2D derau;
       varying vec3 vArah;
       void main() {
         vec3 arah = normalize(vArah);
@@ -58,10 +63,28 @@ function buatLangit() {
           ? mix(warnaHorizon, warnaAtas, pow(arah.y, 0.32))
           : mix(warnaHorizon, warnaBawah, pow(-arah.y, 0.6));
 
-        // Glow matahari hangat khas game balap seluler.
+        // Lapisan awan diproyeksikan ke bidang di atas kamera.
         float s = max(dot(arah, normalize(arahMatahari)), 0.0);
+        vec2 uv = arah.xz / max(.06, arah.y + .09);
+        float lapis = texture2D(derau, uv * vec2(.092,.16)).g * .72
+                    + texture2D(derau, uv * .37).g * .28;
+        float awan = smoothstep(.36 + .14 * cerah, .68, lapis)
+                   * smoothstep(.015, .16, arah.y);
+        vec3 terang = mix(warnaHorizon, sinar, .34) * (.62 + .68 * cerah);
+        vec3 gelap = warnaAtas * .48 + warnaHorizon * .20;
+        vec3 kapas = mix(terang, gelap, smoothstep(.49, .79, lapis));
+        warna = mix(warna, kapas, awan * (malam ? .23 : .75));
         float cakram = smoothstep(.99965, .99985, s);
-        warna += cerah * sinar * (cakram + pow(s, 160.) * (malam ? .12 : .9) + pow(s, 10.) * .16);
+        warna += cerah * sinar * (cakram * 2.8 + pow(s, 160.) * (malam ? .12 : .9) + pow(s, 10.) * .16) * (1. - .66 * awan);
+        // Dua punggung bukit di kejauhan, mengikuti arah pandang tanpa geometri tambahan.
+        vec2 az = normalize(arah.xz + vec2(.00001));
+        float jauh = texture2D(derau, az * .77).g * .18 - .015;
+        float dekat = texture2D(derau, az * 1.71 + .31).g * .092 - .012;
+        float kabut = bukit ? (malam ? .9 : .49 + .26 * cerah) : 0.;
+        warna = mix(warna, warnaAtas * .34 + warnaHorizon * .24,
+          (1. - smoothstep(jauh - .003, jauh, arah.y)) * kabut);
+        warna = mix(warna, warnaAtas * .14 + warnaHorizon * .08,
+          (1. - smoothstep(dekat - .002, dekat, arah.y)) * kabut);
         if (malam && arah.y > .05) {
           vec3 sel = floor(arah * 380.);
           float bintang = fract(sin(dot(sel, vec3(12.9898, 78.233, 45.164))) * 43758.55);
@@ -77,7 +100,7 @@ function buatLangit() {
   const langit = new THREE.Mesh(new THREE.SphereGeometry(1100, 40, 24), material)
   langit.name = 'Langit'
   langit.frustumCulled = false
-  langit.renderOrder = -1
+  langit.renderOrder = 1
   return langit
 }
 
@@ -89,7 +112,6 @@ export async function setupWorld(
   const latar = scene.background = WARNA_KABUT.clone()
   const kabut = scene.fog = new THREE.Fog(WARNA_KABUT, 300, 1700)
 
-  renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
 
   const langit = buatLangit()
@@ -97,10 +119,9 @@ export async function setupWorld(
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const adeganLingkungan = new THREE.Scene()
-  adeganLingkungan.add(buatLangit())
-  scene.environment = pmrem.fromScene(adeganLingkungan, 0.04, 0.1, 2000).texture
-  scene.environmentIntensity = 0.95
-  pmrem.dispose()
+  adeganLingkungan.add(new THREE.Mesh(langit.geometry, langit.material))
+  let pantulan: THREE.WebGLCubeRenderTarget | undefined
+  let kondisi = ''
 
   const cahayaLangit = new THREE.HemisphereLight(0xc3ddff, 0x505f38, 0.82)
   scene.add(cahayaLangit)
@@ -131,11 +152,28 @@ export async function setupWorld(
   const atas = new THREE.Vector3().crossVectors(ARAH_MATAHARI, kanan)
   const texel = (kameraBayangan.right - kameraBayangan.left) / matahari.shadow.mapSize.x
   const arah = ARAH_MATAHARI.clone()
+  const partikel = buatPartikel()
+  const cermin = buatCermin(scene, renderer, langit)
+  scene.add(partikel)
+  for (const objek of [langit, cahayaLangit, cahayaIsi, matahari]) objek.layers.enable(3)
+  let bidang: number | undefined
   let hujan: ReturnType<typeof buatHujan> | undefined
-  function aturAtmosfer(waktu: Waktu, cuaca: Cuaca) {
-    const jam = WAKTU[waktu]
+  function aturAtmosfer(waktu: Waktu, cuaca: Cuaca, peta: Peta, model: THREE.Group) {
+    if (kondisi === peta + waktu + cuaca) return
+    kondisi = peta + waktu + cuaca
+    const tema = temaLevel(peta)
+    const es = peta === 'level3'
+    tanah.visible = !tema
+    bidang = es || peta === 'level4' ? model.position.y + .02 :
+      peta === 'level5' ? model.position.y - .85 : undefined
+    partikel.visible = cuaca !== 'hujan' && (es || peta === 'level2')
+    partikel.material.uniforms.salju.value = es
+    partikel.material.uniforms.tanah.value = model.position.y
+    kebasahan.value = cuaca === 'hujan' || peta === 'level4' ? 1 : es ? .89 : 0
+    const jam = cahayaLevel(peta, waktu)
     const { awan, dekat, jauh } = CUACA[cuaca]
     const malam = waktu === 'malam'
+    kuatLampu.value = malam ? 1 : cuaca === 'hujan' ? .24 : 0
     const u = langit.material.uniforms
     const kelabu = new THREE.Color(malam ? 0x243049 : cuaca === 'hujan' ? 0x73859a : 0x9daab9)
     u.warnaAtas.value.setHex(jam.atas).lerp(kelabu, awan).multiplyScalar(1 - .46 * awan)
@@ -144,26 +182,36 @@ export async function setupWorld(
     u.sinar.value.setHex(jam.sinar)
     u.cerah.value = (1 - awan) ** 2
     u.malam.value = malam
+    u.bukit.value = !tema || peta === 'level5'
     arah.fromArray(jam.arah).normalize()
     kanan.crossVectors(kameraBayangan.up, arah).normalize()
     atas.crossVectors(arah, kanan)
     u.arahMatahari.value.copy(arah)
     latar.copy(u.warnaHorizon.value)
     kabut.color.copy(latar)
-    kabut.near = dekat
-    kabut.far = jauh
+    kabut.near = Math.min(dekat, tema?.dekat ?? dekat)
+    kabut.far = Math.min(jauh, tema?.jauh ?? jauh)
     matahari.color.copy(u.sinar.value).lerp(new THREE.Color(0xc6dcff), awan)
     matahari.intensity = jam.kuat * (1 - .78 * awan)
-    scene.environmentIntensity = jam.pantulan * (1 - .32 * awan)
-    cahayaLangit.intensity = malam ? .46 : .82 + .32 * awan
-    cahayaIsi.intensity = malam ? .23 : .38
+    // Buat pantulan hanya ketika kondisi langit berubah, bukan setiap frame.
+    pantulan?.dispose()
+    pantulan = pmrem.fromScene(adeganLingkungan, 0, .1, 2000)
+    scene.environment = pantulan.texture
+    scene.environmentIntensity = jam.pantulan * (1 - .24 * awan)
+    cahayaLangit.color.copy(u.warnaHorizon.value).lerp(new THREE.Color(0xc3ddff), .68)
+    cahayaLangit.groundColor.setHex(tema?.tanah ?? 0x505f38)
+    cahayaLangit.intensity = malam ? .87 : .82 + .32 * awan
+    const neon = peta === 'level4' && malam
+    cahayaIsi.color.setHex(neon ? 0x52bcff : 0xa9c8ff)
+    cahayaIsi.intensity = neon ? 1.25 : malam ? .66 : .38
     if (cuaca === 'hujan' && !hujan) {
       hujan = buatHujan()
       scene.add(hujan)
     }
     if (hujan) hujan.visible = cuaca === 'hujan'
   }
-  const perbarui: Dunia['perbarui'] = (target, kamera, delta, resolusi) => {
+  const perbarui: Dunia['perbarui'] = (target, kamera, delta, resolusi, rotasi) => {
+    if (kuatLampu.value) sorot.value.set(target.x, target.z, -Math.sin(rotasi), -Math.cos(rotasi))
     langit.position.copy(kamera.position)
     if (hujan?.visible) {
       hujan.geometry.setDrawRange(0, resolusi < 1 ? 1200 : resolusi > 1 ? 3600 : 2400)
@@ -177,6 +225,13 @@ export async function setupWorld(
     }
     matahari.position.copy(matahari.target.position).addScaledVector(arah, 180)
     matahari.target.updateMatrixWorld()
+    if (partikel.visible) {
+      const u = partikel.material.uniforms
+      u.detik.value = (u.detik.value + delta) % 80
+      u.skala.value = resolusi
+      partikel.geometry.setDrawRange(0, Math.round((u.salju.value ? 1650 : 280) * Math.min(1,resolusi)))
+    }
+    cermin(kamera, delta, resolusi, bidang)
   }
 
   const model = await muatLintasan('arena', manajer)
@@ -203,10 +258,10 @@ export async function muatLintasan(
 ): Promise<THREE.Group> {
   const loader = new GLTFLoader(manajer)
   const gltf = await loader.loadAsync(peta === 'arena' || peta === 'teluk' ? BERKAS_LINTASAN[peta] : `/assets/${peta}.glb`)
-  return rapikanModel(gltf.scene)
+  return rapikanModel(gltf.scene, peta)
 }
 
-function rapikanModel(model: THREE.Group): THREE.Group {
+function rapikanModel(model: THREE.Group, peta: Peta): THREE.Group {
   const aspal = model.getObjectByName('Main_Asphalt')
   const gravel = model.getObjectByName('Gravel_Traps')
   if (aspal && gravel) {
@@ -217,9 +272,14 @@ function rapikanModel(model: THREE.Group): THREE.Group {
   model.traverse((anak) => {
     const mesh = anak as THREE.Mesh
     if (mesh.isMesh) {
+      if (mesh.material instanceof THREE.MeshStandardMaterial &&
+          /Main_Asphalt|Asphalt_Arena|Arena Asphalt|bitumen/i.test(mesh.name + ' ' + mesh.material.name)) {
+        detailAspal(mesh.material)
+      }
       mesh.castShadow = !MATERIAL_DATAR.test(mesh.name) && !MATERIAL_DATAR.test(mesh.parent?.name ?? '')
       mesh.receiveShadow = true
       mesh.frustumCulled = true
+      if (temaLevel(peta)) bahanLevel(mesh, peta)
     }
   })
 
@@ -240,7 +300,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
     const mesh = objek as THREE.Mesh
     // Lewati mesh yang sudah disembunyikan (mis. pembatas tepi jalan) agar
     // tidak ikut tergabung dan muncul kembali.
-    if (!mesh.isMesh || !mesh.visible || !mesh.castShadow) return
+    if (!mesh.isMesh || mesh instanceof THREE.InstancedMesh || !mesh.visible || !mesh.castShadow) return
     // Kerucut arena perlu tetap menjadi objek terpisah agar dapat dianimasikan
     // saat tertabrak, jangan satukan ke mesh statis.
     if (indukKerucut(mesh)) return
@@ -263,6 +323,7 @@ export function gabungkanModelStatis(model: THREE.Group): void {
 
   const relatif = new THREE.Matrix4()
   for (const [material, daftar] of perMaterial) {
+    if (daftar.length < 2) continue
     const geometri: THREE.BufferGeometry[] = []
     for (const mesh of daftar) {
       const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()

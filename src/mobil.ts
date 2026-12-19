@@ -14,6 +14,7 @@ import { langkahGigi, SuaraMesin, type KotakGigi } from './mesin.ts'
 import { MODE_KAMERA, type CuplikanMobil, type ModeKamera, type SpekGarasi } from './jenis.ts'
 import { pasangKameraPemain } from './kamera.ts'
 import { pasangBackfire } from './knalpot.ts'
+import { bayanganKontak } from './permukaan.ts'
 
 export interface DataDrift {
   /** Sudut slip absolut dalam derajat. */
@@ -159,7 +160,7 @@ export async function setupMobil(
   const mobil = new THREE.Group()
   mobil.name = 'Mobil_Pemain'
   mobil.userData.mobil = aktifMobil
-  mobil.add(sasis)
+  mobil.add(sasis, bayanganKontak())
   scene.add(mobil)
   if (opsi.renderer) for (const visual of visuals) tingkatkanKualitasTekstur(visual.sasis, opsi.renderer)
 
@@ -246,6 +247,8 @@ export async function setupMobil(
   const posisiKameraHalus = new THREE.Vector3()
   let kameraSiap = false
   let fovKamera = 58
+  let waktuLobi = 0
+  const gerakTerbatas = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const kameraPemain = pasangKameraPemain(
     opsi.renderer?.domElement ?? document.querySelector<HTMLCanvasElement>('#game')!,
     () => ({ model: modelMobil, lebar: dataMobil(aktifMobil).lebar }),
@@ -567,13 +570,39 @@ export async function setupMobil(
       arahGerak = rotasiY
     }
 
-    sudutDriftAktif = mundurAktif ? 0 : selisihSudut(rotasiY, arahGerak)
-
     arahMaju.set(-Math.sin(rotasiY), 0, -Math.cos(rotasiY))
-    const arahJalanX = -Math.sin(arahGerak)
-    const arahJalanZ = -Math.cos(arahGerak)
-    const xLama = posX
-    const zLama = posZ
+    let arahJalanX = -Math.sin(arahGerak)
+    let arahJalanZ = -Math.cos(arahGerak)
+    // Normal mengarah masuk lintasan. Pertahankan laju sejajar batas dan
+    // jangan mengurangi laju lagi saat pemain sudah bergerak menjauh.
+    function gesek(nx: number, nz: number, dt: number) {
+      const tanda = Math.sign(kecepatanManual)
+      const masuk = -(arahJalanX * nx + arahJalanZ * nz) * tanda
+      if (masuk <= 0) return
+      const sejajar = Math.sqrt(Math.max(0, 1 - masuk * masuk))
+      if (sejajar < .08) {
+        // Saat tegak lurus, gas + setir masih bisa membelokkan hidung mobil.
+        kecepatanManual = kecepatanTampil = 0
+        rotasiY += inputBelok * tanda * dt * 1.45
+        arahGerak = rotasiY
+        return
+      }
+      if (jedaGesek === 0) kecepatanManual *= sejajar
+      jedaGesek = .15
+      kecepatanManual *= Math.exp(-(.22 + .95 * masuk) * dt)
+      const tx = arahJalanX + nx * masuk * tanda
+      const tz = arahJalanZ + nz * masuk * tanda
+      arahGerak = Math.atan2(-tx, -tz)
+      // Sisa langkah dalam frame yang sama juga mengikuti garis singgung.
+      arahJalanX = tx / sejajar
+      arahJalanZ = tz / sejajar
+      // Rapatkan bodi ke arah geser tanpa melawan setir yang menjauhi tepi.
+      if ((arahMaju.x * nx + arahMaju.z * nz) * tanda < 0) {
+        const beda = selisihSudut(arahGerak, rotasiY)
+        rotasiY += THREE.MathUtils.clamp(beda, -1.3 * dt, 1.3 * dt)
+      }
+    }
+
     let xBaru = posX
     let zBaru = posZ
     // Langkah pendek mencegah mobil melewati rel tipis saat FPS rendah.
@@ -587,47 +616,39 @@ export async function setupMobil(
         xBaru, zBaru, radiusTabrakan, arahMaju.x, arahMaju.z, sumbuTabrakan,
         arahJalanX * kecepatanManual, arahJalanZ * kecepatanManual,
       )
+      if (hasil.menabrak) {
+        const dx = hasil.x - xBaru, dz = hasil.z - zBaru
+        const jarak = Math.hypot(dx, dz)
+        if (hasil.normal) gesek(hasil.normal.x, hasil.normal.y, delta / langkah)
+        else if (jarak > 1e-6) gesek(dx / jarak, dz / jarak, delta / langkah)
+      }
       xBaru = hasil.x
       zBaru = hasil.z
-      if (!hasil.menabrak) continue
-      const n = hasil.normal
-      const benturan = n ? -(arahJalanX * n.x + arahJalanZ * n.y) * Math.sign(kecepatanManual) : 1
-      if (benturan >= Math.SQRT1_2) {
-        kecepatanManual = 0
-        kecepatanTampil = 0
-        lajuYaw = 0
-        arahGerak = rotasiY
-        break
-      }
-      if (benturan < 0) continue
-      // Penalti awal sekali per kontak, lalu gesekan bergantung waktu.
-      if (jedaGesek === 0) kecepatanManual *= .9 * Math.sqrt(1 - benturan*benturan)
-      jedaGesek = .15
-      kecepatanManual *= Math.exp(-1.2 * delta / langkah)
+      if (!kecepatanManual) break
     }
 
-    const posisiAman = batasiKeJalan(
-      lintasan,
-      xBaru,
-      zBaru,
-      radiusTabrakan,
-      arahMaju.x,
-      arahMaju.z,
-      sumbuTabrakan,
-    )
+    const posisiAman = batasiKeJalan(lintasan, xBaru, zBaru, radiusTabrakan,
+      arahMaju.x, arahMaju.z, sumbuTabrakan)
     if (posisiAman) {
+      const dx = posisiAman.x - xBaru, dz = posisiAman.z - zBaru
+      const jarak = Math.hypot(dx, dz)
+      if (jarak > 1e-6) gesek(dx / jarak, dz / jarak, delta)
       posX = posisiAman.x
       posZ = posisiAman.z
-      tinggiJalan = posisiAman.tinggi
-      tinggiMobil = posisiAman.tinggi
-    } else {
-      posX = xLama
-      posZ = zLama
-      kecepatanManual = 0
-      lajuYaw = 0
+      tinggiMobil = tinggiJalan = posisiAman.tinggi
     }
+    sudutDriftAktif = mundurAktif ? 0 : selisihSudut(rotasiY, arahGerak)
     kecepatan = Math.abs(kecepatanManual) <= .02 ? 0 : kecepatanManual
     kecepatanBodi(Math.abs(kecepatan))
+  }
+
+  function kameraBalap(kamera: THREE.PerspectiveCamera, dt: number, stik: InputStik): void {
+    if (kamera.zoom !== 1) { kamera.zoom = 1; kamera.updateProjectionMatrix() }
+    const pilihan = modeSinematik && spek.kamera === 'kejar' ? null : spek.kamera
+    if (!kameraPemain(kamera, pilihan, mobil.position, rotasiY, kemudiRoda, dt, stik,
+      kecepatan, modeSinematik ? arahDemo : arahGerak)) {
+      perbaruiKamera(dt, kamera)
+    }
   }
 
   function perbaruiKamera(delta: number, kamera: THREE.PerspectiveCamera): void {
@@ -739,7 +760,7 @@ export async function setupMobil(
       posX = x; posZ = z; rotasiY = arah; arahGerak = arah
       const permukaan = cariPermukaanJalan(lintasan, x, z, 10)
       tinggiMobil = tinggiJalan = permukaan?.tinggi ?? lintasan.tinggi
-      kecepatanManual = kecepatanTampil = kecepatan = lajuYaw = 0
+      kecepatanManual = kecepatanTampil = kecepatan = lajuYaw = inputBelok = jedaGesek = 0
       sudutDriftAktif = 0
       resetAsap()
       dataDrift.kombinasi = 1
@@ -753,7 +774,13 @@ export async function setupMobil(
     aturIzinSinematik(boleh): void { demoTersedia = boleh },
     snapshot(): CuplikanMobil { return { mobil: aktifMobil, x: posX, y: tinggiMobil, z: posZ, rot: rotasiY, kmh: dataDrift.kecepatan } },
     dorong(x, z, kuat): void {
-      posX += x * kuat; posZ += z * kuat
+      const aman = batasiKeJalan(lintasan, posX + x * kuat, posZ + z * kuat,
+        radiusTabrakan, -Math.sin(rotasiY), -Math.cos(rotasiY), sumbuTabrakan)
+      if (!aman) return
+      posX = aman.x
+      posZ = aman.z
+      tinggiMobil = tinggiJalan = aman.tinggi
+      posisiPengungkapan.set(posX, tinggiMobil, posZ)
       kecepatanManual *= Math.max(0.65, 1 - kuat * 0.12)
       mobil.position.set(posX, tinggiMobil, posZ)
     },
@@ -763,21 +790,31 @@ export async function setupMobil(
 
     update(delta: number, kamera: THREE.PerspectiveCamera, stik = netral): void {
       const dt = Math.min(delta, 0.05)
-      if (permainanDijeda) { suaraMesin.diam(); return }
+      if (permainanDijeda) {
+        suaraMesin.diam()
+        // Hitung mundur membekukan fisika, tetapi kamera harus sudah mengikuti posisi start.
+        if (gameplayAktif) kameraBalap(kamera, 0, netral)
+        return
+      }
       if (!gameplayAktif) {
         kameraPemain(kamera, null, mobil.position, rotasiY, 0, dt, netral)
         mobil.position.set(posX, tinggiMobil, posZ)
         mobil.rotation.y = rotasiY
         posisiPengungkapan.copy(mobil.position)
-        // Sudut tiga perempat untuk pratinjau. Sisakan bidang khusus pemilih lintasan.
-        const potret = kamera.aspect < 1 && window.innerWidth <= 740
-        const sudut = rotasiY + .94
-        const jarak = potret ? Math.max(7, 5.8 / kamera.aspect) : Math.max(6.6, 10.8 / kamera.aspect)
-        kamera.position.set(posX + Math.sin(sudut)*jarak, tinggiJalan + 2.35, posZ + Math.cos(sudut)*jarak)
-        kamera.lookAt(posX, tinggiJalan + .85, posZ)
-        const setengah = kamera.position.distanceTo(mobil.position) * Math.tan(THREE.MathUtils.degToRad(kamera.fov/2))
-        if (potret) kamera.translateY(-setengah * .49)
-        else kamera.translateX(-setengah * kamera.aspect * .41)
+        // Lensa panjang dan gerak kamera pelan untuk pratinjau tiga perempat depan.
+        if (!gerakTerbatas) waktuLobi += dt
+        const potret = kamera.aspect < 1
+        if (kamera.zoom !== 1.5) { kamera.zoom = 1.5; kamera.updateProjectionMatrix() }
+        const sudut = rotasiY + Math.PI + .87 + Math.sin(waktuLobi * .16) * .11
+        const jarak = Math.max(5.5, (potret ? 7.45 : 11.9) / kamera.aspect)
+        kamera.position.set(posX + Math.sin(sudut)*jarak, tinggiJalan + 1.33, posZ + Math.cos(sudut)*jarak)
+        kamera.lookAt(posX, tinggiJalan + .73, posZ)
+        const setengah = jarak * Math.tan(THREE.MathUtils.degToRad(kamera.fov/2)) / kamera.zoom
+        if (potret) kamera.translateY(-setengah * .21)
+        else {
+          kamera.translateX(-setengah * kamera.aspect * .35)
+          kamera.translateY(setengah * .09)
+        }
         kameraSiap = false
         return
       }
@@ -992,11 +1029,7 @@ export async function setupMobil(
       lapisan += (targetLapisan - lapisan) * (1 - Math.exp(-5.5 * dt))
       dataDrift.kegelapan = lapisan
 
-      const pilihanKamera = modeSinematik && spek.kamera === 'kejar' ? null : spek.kamera
-      if (!kameraPemain(kamera, pilihanKamera, mobil.position, rotasiY, kemudiRoda, dt, stik,
-        kecepatan, modeSinematik ? arahDemo : arahGerak)) {
-        perbaruiKamera(dt, kamera)
-      }
+      kameraBalap(kamera, dt, stik)
     },
   }
 }
