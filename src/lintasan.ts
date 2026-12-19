@@ -24,6 +24,7 @@ export interface Lintasan extends Permukaan {
   lebar: number
   tinggi: number
   batasFisik?: boolean
+  lebarBahu?: number
 }
 
 export interface PosisiDiJalan {
@@ -169,6 +170,8 @@ export function buatLintasan(akar: THREE.Object3D): Lintasan {
     lintasan.lebar = aspal.userData.width_m
     lintasan.panjang = aspal.userData.length_m
     if (aspal.userData.start && aspal.userData.forward) {
+      // Kerb level 2-6 selebar 65 cm, dengan pagar/penanda di luarnya.
+      lintasan.lebarBahu = .65
       lintasan.posisiAwal.fromArray(aspal.userData.start).applyMatrix4(aspal.matrixWorld)
       lintasan.arahAwal.fromArray(aspal.userData.forward).applyMatrix4(aspal.matrixWorld).sub(lintasan.posisiAwal).normalize()
       return lintasan
@@ -338,7 +341,7 @@ export function batasiKeJalan(
   arahX: number,
   arahZ: number,
   sumbu: number,
-): PosisiDiJalan | null {
+): (PosisiDiJalan & { diBahu?: boolean }) | null {
   if (lintasan.batasFisik) return { x, z, tinggi: lintasan.tinggi }
 
   const panjang = Math.hypot(arahX, arahZ)
@@ -346,10 +349,13 @@ export function batasiKeJalan(
   const fz = panjang > 1e-5 ? arahZ / panjang : -1
   const tapak = Math.max(0, radius * .72)
 
+  const batas = lintasan.lebarBahu ?? .12
+  let diBahu = false
+
   // Koreksi hanya komponen yang keluar aspal. Ambil pelanggaran terdalam
   // agar dua roda di sisi yang sama tidak mendorong bodi dua kali.
   for (let iterasi = 0; iterasi < 4; iterasi++) {
-    let dx = 0, dz = 0, terdalam = .12
+    let dx = 0, dz = 0, terdalam = batas
     for (const ujung of [-1, 1]) {
       for (const sisi of [-1, 0, 1]) {
         const maju = ujung * (sumbu + (sisi === 0 ? tapak : 0))
@@ -359,9 +365,11 @@ export function batasiKeJalan(
         // Cukup jauh untuk satu frame pada 20 fps dan dorongan dari lawan.
         const dekat = cariPermukaanJalan(lintasan, px, pz, 6)
         if (!dekat) return null
+        // Abaikan selisih kecil pada sambungan segitiga aspal.
+        if (lintasan.lebarBahu && dekat.jarak > .04) diBahu = true
         if (dekat.jarak <= terdalam) continue
         terdalam = dekat.jarak
-        const skala = (terdalam - .115) / terdalam
+        const skala = (terdalam - batas + .005) / terdalam
         dx = (dekat.x - px) * skala
         dz = (dekat.z - pz) * skala
       }
@@ -371,5 +379,5 @@ export function batasiKeJalan(
     z += dz
   }
   const pusat = cariPermukaanJalan(lintasan, x, z, .35)
-  return pusat && { x: pusat.x, z: pusat.z, tinggi: pusat.tinggi }
+  return pusat && { x: pusat.x, z: pusat.z, tinggi: pusat.tinggi, diBahu }
 }
