@@ -45,33 +45,59 @@ for (let level=2;level<=6;level++) {
       car.pindah(start.x,start.z+side*(track.lebar/2-1.7),-Math.PI/2-side*.27)
       step(gas,2,fps)
       const dx=car.posisi.x-start.x
-      assert(dx>9 && car.kecepatan>5, 'level '+level+' side '+side+' fps '+fps+' moved '+dx+' speed '+car.kecepatan)
+      assert(dx>3 && car.kecepatan>1 && car.kecepatan*3.6<=8.1, 'level '+level+' side '+side+' fps '+fps+' moved '+dx+' speed '+car.kecepatan)
       const edge=car.posisi.z
-      step({...gas,belok:side},.56,fps)
+      assert((edge-start.z)*side>track.lebar/2-.5,'wheels cannot enter shoulder')
+      step({...gas,belok:side},1.4,fps)
       assert((edge-car.posisi.z)*side>.2,'steering failed to leave edge')
       assert(cariPermukaanJalan(track,car.posisi.x,car.posisi.z,0))
+      step(gas,.9,fps)
+      assert(car.kecepatan>4,'speed cap stuck on asphalt')
     }
+    // Approach at racing speed. Braking should take several frames, even at full throttle.
+    car.pindah(start.x,start.z,-Math.PI/2-side*.125)
+    let arrival=0
+    for (let i=0;i<300;i++) {
+      step(gas,1/60)
+      if (Math.abs(car.posisi.z-start.z)>track.lebar/2-1) {
+        arrival=car.kecepatan
+        break
+      }
+    }
+    assert(arrival>18,'approach too slow')
+    step(gas,.1)
+    assert(car.kecepatan>2.3 && car.kecepatan<arrival,'shoulder braking should be gradual')
+    step(gas,.8)
+    assert(car.kecepatan>1 && car.kecepatan*3.6<8.1,'speed too high on shoulder')
     // A head-on impact must still allow reversing and turning away.
     car.pindah(start.x,start.z,side>0 ? Math.PI : 0)
-    step(gas,2)
+    step(gas,3)
     const z=car.posisi.z
     step(reverse,1)
     assert((z-car.posisi.z)*side>1.5,'reverse blocked')
     car.pindah(start.x,start.z,side>0 ? Math.PI : 0)
-    step(gas,2)
-    step({...gas,belok:side},1.5)
-    assert(car.posisi.x>start.x+2 && car.kecepatan>3,'unable to steer away from head-on impact')
+    step(gas,3)
+    step({...gas,belok:side},2.1)
+    assert(car.posisi.x>start.x+2 && car.kecepatan>1,'unable to turn along the shoulder')
+    step({...gas,belok:side},1.2)
+    assert((z-car.posisi.z)*side>.6 && car.kecepatan>3,'unable to steer away from head-on impact')
+    // Parallel travel with both outside wheels over the line should stay slow.
+    car.pindah(start.x,start.z+side*(track.lebar/2-.35),-Math.PI/2)
+    step(gas,3)
+    assert(Math.abs(car.kecepatan*3.6-8)<.1 && car.posisi.x-start.x>5)
+    step(reverse,2)
+    assert(car.kecepatan<0 && Math.abs(car.kecepatan)*3.6<=8.1)
     // Simulate another car forcing the player past the verge.
     car.pindah(start.x,start.z+side*(track.lebar/2-1),-Math.PI/2)
     car.dorong(0,side,2.5)
     step(gas,1)
-    assert(car.posisi.x>start.x+2 && cariPermukaanJalan(track,car.posisi.x,car.posisi.z,0),'stuck after push')
+    assert(car.posisi.x>start.x+1 && car.kecepatan*3.6<=8.1 && cariPermukaanJalan(track,car.posisi.x,car.posisi.z,0),'stuck after push')
     for (const p of route.titik.filter((_,i)=>i%17===0)) {
       const offset=side*(track.lebar/2-.5)
       car.pindah(p.x-p.dz*offset,p.z+p.dx*offset,Math.atan2(-p.dx,-p.dz))
       const before=car.posisi.clone()
       step(gas,.85,20)
-      assert(car.posisi.distanceTo(before)>1.8 && car.kecepatan>3,'stuck on bend at '+p.jarak)
+      assert(car.posisi.distanceTo(before)>1 && car.kecepatan>1,'stuck on bend at '+p.jarak)
       assert(cariPermukaanJalan(track,car.posisi.x,car.posisi.z,0))
     }
   }

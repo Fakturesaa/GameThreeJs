@@ -94,6 +94,7 @@ const TITIK_DEMO = [
 const KURVA_DEMO = new THREE.CatmullRomCurve3(TITIK_DEMO, false, 'catmullrom', 0.35)
 KURVA_DEMO.arcLengthDivisions = 900
 const PANJANG_DEMO = KURVA_DEMO.getLength()
+const LAJU_BAHU = 8 / 3.6
 const DURASI_DEMO = 11.8
 const KECEPATAN_DEMO = PANJANG_DEMO / DURASI_DEMO
 const U_MULAI = 0.18
@@ -196,6 +197,7 @@ export async function setupMobil(
   // Fisika manual.
   let kecepatanManual = 0
   let jedaGesek = 0
+  let diBahu = false
   let kecepatanTampil = 0
   let arahGerak = rotasiY
   let inputBelok = 0
@@ -298,6 +300,7 @@ export async function setupMobil(
     kecepatan = 0
     kecepatanManual = 0
     jedaGesek = 0
+    diBahu = false
     kecepatanTampil = 0
     lajuYaw = 0
     inputBelok = 0
@@ -508,6 +511,7 @@ export async function setupMobil(
     const hambatanKerikil = gravel * (1 - upgrade.suspensi * PART.suspensi.bonus / 100)
 
     // Kendali longitudinal.
+    const lajuAwal = Math.abs(kecepatanManual)
     if (rem) {
       kecepatanManual = Math.max(0, kecepatanManual - 9.5 * (tuning.handbrake / 100) * delta)
     } else if (gas) {
@@ -530,10 +534,16 @@ export async function setupMobil(
     }
     kecepatanManual *= Math.exp(-.48 * hambatanKerikil * delta)
 
+    if (diBahu) {
+      // Hambatan bahu menurunkan laju secara bertahap, termasuk saat gas
+      // ditahan. Jangan menambah kecepatan saat mengerem atau mundur.
+      const batas = LAJU_BAHU + Math.max(0, lajuAwal - LAJU_BAHU) * Math.exp(-10 * delta)
+      kecepatanManual = THREE.MathUtils.clamp(kecepatanManual, -batas, batas)
+    }
     const kecepatanAbs = Math.abs(kecepatanManual)
     const mundurAktif = kecepatanManual < -0.35
     const arahKemudi = mundurAktif ? -1 : 1
-    const skalaKecepatan = THREE.MathUtils.clamp(kecepatanAbs / 12, 0.2, 1.25)
+    const skalaKecepatan = THREE.MathUtils.clamp(kecepatanAbs / 12, diBahu ? .56 : .2, 1.25)
 
     // Kecepatan yaw dari setir. Menjadi lebih jinak saat slip sudah ekstrem.
     let targetYaw = inputBelok * 1.85 * (tuning.steering / 40) * (tuning.front / 100) * skalaKecepatan * arahKemudi
@@ -561,7 +571,7 @@ export async function setupMobil(
     grip *= gripAspal * (1 - gravel) + .48 * gravel
     grip *= (spek.ban === 'jalan' ? 1.3 : spek.ban === 'semi' ? 1.1 : 0.88) * (1 + upgrade.ban * PART.ban.bonus / 100)
     if (mundurAktif) grip = 9
-    if (kecepatanAbs < 1.2) grip = 12
+    if (kecepatanAbs < 1.2 || (diBahu && kecepatanAbs < 3)) grip = 12
     if (!mundurAktif) {
       arahGerak += selisihSudut(rotasiY, arahGerak) * (1 - Math.exp(-grip * delta))
       arahGerak = Math.atan2(Math.sin(arahGerak), Math.cos(arahGerak))
@@ -630,6 +640,7 @@ export async function setupMobil(
     const posisiAman = batasiKeJalan(lintasan, xBaru, zBaru, radiusTabrakan,
       arahMaju.x, arahMaju.z, sumbuTabrakan)
     if (posisiAman) {
+      diBahu = !!posisiAman.diBahu
       const dx = posisiAman.x - xBaru, dz = posisiAman.z - zBaru
       const jarak = Math.hypot(dx, dz)
       if (jarak > 1e-6) gesek(dx / jarak, dz / jarak, delta)
@@ -760,6 +771,7 @@ export async function setupMobil(
       posX = x; posZ = z; rotasiY = arah; arahGerak = arah
       const permukaan = cariPermukaanJalan(lintasan, x, z, 10)
       tinggiMobil = tinggiJalan = permukaan?.tinggi ?? lintasan.tinggi
+      diBahu = false
       kecepatanManual = kecepatanTampil = kecepatan = lajuYaw = inputBelok = jedaGesek = 0
       sudutDriftAktif = 0
       resetAsap()
@@ -777,6 +789,7 @@ export async function setupMobil(
       const aman = batasiKeJalan(lintasan, posX + x * kuat, posZ + z * kuat,
         radiusTabrakan, -Math.sin(rotasiY), -Math.cos(rotasiY), sumbuTabrakan)
       if (!aman) return
+      diBahu = !!aman.diBahu
       posX = aman.x
       posZ = aman.z
       tinggiMobil = tinggiJalan = aman.tinggi
