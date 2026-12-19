@@ -94,7 +94,7 @@ const TITIK_DEMO = [
 const KURVA_DEMO = new THREE.CatmullRomCurve3(TITIK_DEMO, false, 'catmullrom', 0.35)
 KURVA_DEMO.arcLengthDivisions = 900
 const PANJANG_DEMO = KURVA_DEMO.getLength()
-const LAJU_BAHU = 8 / 3.6
+const LAJU_BAHU = 30 / 3.6
 const DURASI_DEMO = 11.8
 const KECEPATAN_DEMO = PANJANG_DEMO / DURASI_DEMO
 const U_MULAI = 0.18
@@ -537,7 +537,7 @@ export async function setupMobil(
     if (diBahu) {
       // Hambatan bahu menurunkan laju secara bertahap, termasuk saat gas
       // ditahan. Jangan menambah kecepatan saat mengerem atau mundur.
-      const batas = LAJU_BAHU + Math.max(0, lajuAwal - LAJU_BAHU) * Math.exp(-10 * delta)
+      const batas = LAJU_BAHU + Math.max(0, lajuAwal - LAJU_BAHU) * Math.exp(-2.5 * delta)
       kecepatanManual = THREE.MathUtils.clamp(kecepatanManual, -batas, batas)
     }
     const kecepatanAbs = Math.abs(kecepatanManual)
