@@ -33,7 +33,10 @@ function navigasi(panel: HTMLElement, input: InputStik) {
     return
   }
   if (arah && aktif instanceof HTMLSelectElement) {
-    aktif.selectedIndex = Math.max(0, Math.min(aktif.length - 1, aktif.selectedIndex + arah))
+    const tersedia = [...aktif.options].filter(o => !o.disabled && !o.hidden)
+    const tujuan = tersedia[tersedia.findIndex(o => o.selected) + arah]
+    if (!tujuan) return
+    aktif.value = tujuan.value
     aktif.dispatchEvent(new Event('change', { bubbles: true }))
   } else if (arah && aktif instanceof HTMLInputElement && aktif.type === 'range') {
     aktif.stepUp(arah)
@@ -49,6 +52,7 @@ export function pasangStik() {
   const lobi = el('menu-awal')
   const sesi = el('sesi') as HTMLSelectElement
   const grafik = el('panel-grafik') as HTMLDialogElement
+  const setup = el('setup-balap') as HTMLDialogElement
   const panel = ['panel-garasi', 'hasil-sesi', 'lobi-room', 'menu-jeda'].map(el)
   const netral = bacaStik()
   let terakhir = 0
@@ -72,7 +76,7 @@ export function pasangStik() {
     const berubah = input.tombol & ~terakhir
     terakhir = input.tombol
     const tekan = input.ditekan
-    const menu = grafik.open ? grafik : panel.find(p => !p.hidden)
+    const menu = grafik.open ? grafik : setup.open ? setup : panel.find(p => !p.hidden)
     if (menu && menu !== menuLama) menu.querySelector<HTMLElement>('button:not([disabled]):not([hidden])')?.focus()
     menuLama = menu
     if (!input.tangan) tahanKonfirmasi = false
@@ -80,19 +84,21 @@ export function pasangStik() {
     if (tahanKonfirmasi) input.tangan = false
     if (el('tutorial-overlay').hasAttribute('open')) {
       if (tekan(1) || tekan(9)) el('tutup-bantuan').click()
+    } else if ((menu === setup || (!menu && !lobi.classList.contains('tutup'))) && (tekan(4) || tekan(5))) {
+      const pilihan = el(tekan(4) ? 'waktu-lintasan' : 'cuaca') as HTMLSelectElement
+      pilihan.selectedIndex = (pilihan.selectedIndex + 1) % pilihan.length
+      pilihan.dispatchEvent(new Event('change'))
     } else if (menu) {
       if (tekan(1) || tekan(9)) {
         if (menu === grafik) grafik.close()
+        else if (menu === setup) setup.close()
         else if (menu.id === 'panel-garasi') el('garasi-tutup').click()
         else if (menu.id === 'menu-jeda') el('lanjut-sesi').click()
         else if (tekan(1)) el(menu.id === 'hasil-sesi' ? 'lobi-hasil' : 'keluar-room').click()
       } else if (berubah) navigasi(menu, input)
     } else if (!lobi.classList.contains('tutup')) {
-      if (tekan(4) || tekan(5)) {
-        const pilihan = el(tekan(4) ? 'waktu-lintasan' : 'cuaca') as HTMLSelectElement
-        pilihan.selectedIndex = (pilihan.selectedIndex + 1) % pilihan.length
-        pilihan.dispatchEvent(new Event('change'))
-      } else if (tekan(14) || tekan(15)) {
+      if (tekan(1)) el('atur-balap').click()
+      else if (tekan(14) || tekan(15)) {
         const kartu = [...lobi.querySelectorAll<HTMLButtonElement>('[data-peta]:enabled')]
         const i = kartu.findIndex(k => k.getAttribute('aria-pressed') === 'true')
         const target = kartu[Math.max(0, Math.min(kartu.length - 1, i + (tekan(14) ? -1 : 1)))]

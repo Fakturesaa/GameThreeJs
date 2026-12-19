@@ -42,7 +42,6 @@
   }
   #panel-minimap #minimap { width: 100%; margin: 0; border-radius: 12px; }
   #panel-minimap figcaption { font-size: 8px; }
-  #speedometer-container { right: var(--aman-kanan); }
   #telemetri { left: var(--aman-kiri); right: var(--aman-kanan); }
   #pesan-sesi { top: 44%; width: 85%; font-size: clamp(28px, 8vw, 54px); }
   #fps-monitor { top: var(--aman-atas) !important; left: var(--aman-kiri) !important; transform: none; }
@@ -111,7 +110,6 @@
   }
   #kontrol-sentuh button.reset-sentuh { width: var(--ukuran-tombol); }
   #kontrol-sentuh button.aktif { background: #ffc656; color: #211603; transform: translateY(2px); }
-  #speedometer-container, .teluk #speedometer-container { bottom: calc(var(--aman-bawah) + 132px); }
   #telemetri { bottom: calc(var(--aman-bawah) + 196px); }
   #sudut-panel { padding: 6px 10px; width: 104px; }
   #sudut-angka { font-size: 24px; }
@@ -133,10 +131,6 @@
   #peringkat-sesi { margin-top: 4px; }
   #peringkat-sesi li { padding: 1px 0; font-size: 10px; }
   #panel-minimap { width: 88px; }
-  #speedometer-container, .teluk #speedometer-container {
-    right: auto; left: 50%; transform: translateX(-50%);
-    bottom: var(--aman-bawah);
-  }
   #telemetri { left: calc(50% - 174px); right: auto; bottom: var(--aman-bawah); }
   #sudut-panel { width: 90px; }
   #pesan-sesi { top: 26%; font-size: 36px; width: 44%; }
@@ -149,12 +143,5 @@
 
 /* Sisakan bagian tengah dasbor untuk setir dan panel instrumen asli. */
 @media (pointer: fine) and (min-width: 600px) {
-  body.kamera-kabin #speedometer-container {
-    left: auto; right: 16px; bottom: 16px; transform: none;
-    width: 112px; height: 62px; background: #0a0e14db; border-radius: 9px;
-  }
-  body.kamera-kabin :is(.speedometer-bg,.speedometer-face) { display: none; }
-  body.kamera-kabin #speedometer-container #speedometer-reading { top: 5px; bottom: auto; }
-  body.kamera-kabin #speedometer-container #panel-rpm { top: 30px; }
   body.kamera-kabin #telemetri { left: 16px; right: auto; bottom: 16px; }
 }

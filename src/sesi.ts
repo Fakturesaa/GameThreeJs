@@ -12,6 +12,7 @@ import { Balapan, formatWaktuBalap, type StatusBalapan } from './balapan.ts'
 import { Armada } from './lawan.ts'
 import { posisiGrid } from './gridStart.ts'
 import { Minimap } from './minimap.ts'
+import { pasangSpeedometer } from './speedometer.ts'
 import { pasangGarasi } from './garasi.ts'
 import { RuangDaring } from './daring.ts'
 
@@ -53,12 +54,17 @@ export function pasangSesi(opsi: {
   lapisan.innerHTML = `
     <div id="hud-sesi">
       <div id="panel-balap" class="panel-race">
+        <div id="posisi-balap" hidden><small>POSISI</small><b id="posisi-kamu"></b><span id="jumlah-peserta"></span></div>
         <div class="race-top"><b id="lap-sesi">LAP 1 / 3</b><span id="cp-sesi">CP 1 / 8</span></div>
         <strong id="timer-sesi">0:00.00</strong><small id="rekor-sesi">BEST —</small>
         <p id="target-sesi"></p><ol id="peringkat-sesi"></ol>
       </div>
       <figure id="panel-minimap"><canvas id="minimap" aria-label="Peta lintasan dan posisi mobil"></canvas><figcaption id="judul-minimap">LINTASAN</figcaption></figure>
-      <div id="aksi-sesi"><button id="kamera-berikut" title="Ganti kamera (V)">KAMERA<span class="pintasan-keyboard"> · V</span></button><button id="jeda-sesi" title="Jeda (Esc)">JEDA<span class="pintasan-keyboard"> · ESC</span></button></div>
+      <div id="aksi-sesi">
+        <span id="kamera-sesi"></span>
+        <button id="kamera-berikut" aria-label="Ganti kamera" title="Ganti kamera (V)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg><span class="pintasan-keyboard">V</span></button>
+        <button id="jeda-sesi" aria-label="Jeda" title="Jeda (Esc)"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 4v16M16 4v16"/></svg><span class="pintasan-keyboard">ESC</span></button>
+      </div>
       <div id="pesan-sesi" role="status"></div>
     </div>
     <section id="menu-jeda" class="overlay-sesi" role="dialog" aria-modal="true" aria-label="Menu jeda" hidden>
@@ -86,6 +92,7 @@ export function pasangSesi(opsi: {
   const armada = new Armada(mobil.asapBan)
   const daring = new RuangDaring(scene)
   const minimap = new Minimap(el<HTMLCanvasElement>('minimap'))
+  const speedometer = pasangSpeedometer()
   const garasi = pasangGarasi(document.querySelector<HTMLElement>('.menu-actions')!, spek => {
     mobil.terapkanSpek(spek)
     garasi.terapkanTampilan(document.querySelector<HTMLElement>('.menu-car')!)
@@ -116,8 +123,36 @@ export function pasangSesi(opsi: {
   let hasilDitampilkan = false
   let jamNyata = performance.now()
 
+  const setup = el<HTMLDialogElement>('setup-balap')
+  const ringkasan = el('event-aktif')
+  for (const id of ['atur-balap', 'event-aktif']) {
+    el(id).onclick = () => {
+      setup.showModal()
+      setup.querySelector('.kartu-level.aktif')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+  for (const id of ['konfirmasi-balap', 'simpan-balap']) el(id).onclick = () => setup.close()
+  const tampilkanStatus = () => {
+    teks('status-lobi', setup.open ? '' : el('status-peta').textContent ?? '')
+  }
+  new MutationObserver(tampilkanStatus).observe(el('status-peta'), { childList: true })
+  setup.addEventListener('close', tampilkanStatus)
+  menu.addEventListener('keydown', e => {
+    if (setup.open || e.altKey || e.metaKey || e.ctrlKey) return
+    const baris = [...menu.querySelectorAll<HTMLButtonElement>('.pilih-aksi button:enabled')]
+    const i = baris.findIndex(b => b === document.activeElement)
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      baris[(i + (e.key === 'ArrowUp' ? -1 : 1) + baris.length) % baris.length].focus()
+    }
+  })
   pilihan.addEventListener('change', () => {
     const dipilih = pilihan.value as ModeSesi
+    const level = nomorLevel(opsi.peta())
+    ringkasan.querySelector('small')!.textContent = `LV. ${String(level).padStart(2, '0')}   /   ${NAMA[dipilih]}`
+    ringkasan.querySelector('b')!.textContent = namaLevel[level - 1]
+    const rute = el('level').querySelector('.aktif path')?.getAttribute('d') ?? ''
+    ringkasan.querySelector('path')!.setAttribute('d', rute)
     teks('deskripsi-sesi', dipilih === 'lawan' ? '5 lap melawan 3 pembalap AI. Finis pertama untuk membuka level berikutnya.' : DESKRIPSI[dipilih] ?? '')
     el('pilihan-room').hidden = dipilih !== 'daring'
     tombolMulai.querySelector('span')!.textContent = dipilih === 'daring' ? 'Masuk room' : dipilih === 'showcase' ? 'Tonton drift' : 'Mulai balap'
@@ -276,9 +311,31 @@ export function pasangSesi(opsi: {
 
   function peringkat(id: string, data: StatusBalapan): void {
     const daftar = el(id)
+    if (id === 'peringkat-sesi') {
+      const posisi = data.peserta.findIndex(p => p.nama === 'KAMU') + 1
+      el('posisi-balap').hidden = !posisi || !['lawan', 'daring'].includes(mode)
+      teks('posisi-kamu', String(posisi))
+      teks('jumlah-peserta', '/ ' + data.peserta.length)
+      if (el('posisi-balap').hidden) return
+      data.peserta.forEach((p, i) => {
+        let item = daftar.children[i]
+        if (!item) {
+          item = document.createElement('li')
+          item.innerHTML = '<b></b><span></span><small></small>'
+          item.children[0].textContent = String(i + 1)
+          daftar.append(item)
+        }
+        const lap = 'LAP ' + Math.min(data.lapTotal, p.lap + 1)
+        if (item.children[1].textContent !== p.nama) item.children[1].textContent = p.nama
+        if (item.children[2].textContent !== lap) item.children[2].textContent = lap
+        item.classList.toggle('pemain', p.nama === 'KAMU')
+      })
+      while (daftar.childElementCount > data.peserta.length) daftar.lastElementChild!.remove()
+      return
+    }
     daftar.replaceChildren(...data.peserta.map((p, i) => {
       const item = document.createElement('li')
-      item.textContent = (i + 1) + '. ' + p.nama + ' · Lap ' + Math.min(3, p.lap + 1)
+      item.textContent = (i + 1) + '. ' + p.nama + ' · Lap ' + Math.min(data.lapTotal, p.lap + 1)
       item.classList.toggle('pemain', p.nama === 'KAMU')
       return item
     }))
@@ -367,11 +424,8 @@ export function pasangSesi(opsi: {
     gambarHud(): void {
       if (!aktif || !status) return
       teks('mode-teks', NAMA[mode])
-      teks('gigi-sesi', mobil.drift.namaGigi)
-      teks('rpm-sesi', Math.round(mobil.drift.rpm) + ' RPM')
-      teks('kamera-sesi', mobil.drift.transmisi.toUpperCase() + ' · ' + NAMA_KAMERA[mobil.drift.kamera].toUpperCase())
-      el('isi-rpm').style.width = Math.min(100, mobil.drift.rpm / 76) + '%'
-      el('panel-rpm').classList.toggle('redline', mobil.drift.rpm > 6900)
+      speedometer(mobil.drift)
+      teks('kamera-sesi', NAMA_KAMERA[mobil.drift.kamera].toUpperCase())
       teks('judul-minimap', namaLevel[nomorLevel(opsi.peta()) - 1] ?? (opsi.peta() === 'teluk' ? 'TELUK SELATAN' : 'ARENA DRIFT'))
       teks('lap-sesi', mode === 'drift' ? 'DRIFT CHALLENGE' : 'LAP ' + status.lap + ' / ' + status.lapTotal)
       teks('cp-sesi', mode === 'drift' ? '90 DETIK' : 'CP ' + status.cp + ' / ' + status.cpTotal)

@@ -341,30 +341,35 @@ export function batasiKeJalan(
 ): PosisiDiJalan | null {
   if (lintasan.batasFisik) return { x, z, tinggi: lintasan.tinggi }
 
-  const toleransiSambungan = 0.35
-  const pusat = cariPermukaanJalan(lintasan, x, z, toleransiSambungan)
-  if (!pusat) return null
+  const panjang = Math.hypot(arahX, arahZ)
+  const fx = panjang > 1e-5 ? arahX / panjang : 0
+  const fz = panjang > 1e-5 ? arahZ / panjang : -1
+  const tapak = Math.max(0, radius * .72)
 
-  const maju = new THREE.Vector2(arahX, arahZ)
-  if (maju.lengthSq() < 1e-8) maju.set(0, -1)
-  else maju.normalize()
-  const samping = new THREE.Vector2(-maju.y, maju.x)
-  const offsetRoda = Math.max(0, radius * 0.72)
-
-  for (const posisiLingkaran of [-sumbu, sumbu]) {
-    const cx = pusat.x + maju.x * posisiLingkaran
-    const cz = pusat.z + maju.y * posisiLingkaran
-    const titikUji = [
-      [cx, cz],
-      [cx + maju.x * offsetRoda, cz + maju.y * offsetRoda],
-      [cx - maju.x * offsetRoda, cz - maju.y * offsetRoda],
-      [cx + samping.x * offsetRoda, cz + samping.y * offsetRoda],
-      [cx - samping.x * offsetRoda, cz - samping.y * offsetRoda],
-    ]
-    for (const [px, pz] of titikUji) {
-      if (!cariPermukaanJalan(lintasan, px, pz, 0.12)) return null
+  // Koreksi hanya komponen yang keluar aspal. Ambil pelanggaran terdalam
+  // agar dua roda di sisi yang sama tidak mendorong bodi dua kali.
+  for (let iterasi = 0; iterasi < 4; iterasi++) {
+    let dx = 0, dz = 0, terdalam = .12
+    for (const ujung of [-1, 1]) {
+      for (const sisi of [-1, 0, 1]) {
+        const maju = ujung * (sumbu + (sisi === 0 ? tapak : 0))
+        const px = x + fx * maju - fz * sisi * tapak
+        const pz = z + fz * maju + fx * sisi * tapak
+        if (cariPermukaanJalan(lintasan, px, pz, 0)) continue
+        // Cukup jauh untuk satu frame pada 20 fps dan dorongan dari lawan.
+        const dekat = cariPermukaanJalan(lintasan, px, pz, 6)
+        if (!dekat) return null
+        if (dekat.jarak <= terdalam) continue
+        terdalam = dekat.jarak
+        const skala = (terdalam - .115) / terdalam
+        dx = (dekat.x - px) * skala
+        dz = (dekat.z - pz) * skala
+      }
     }
+    if (!dx && !dz) break
+    x += dx
+    z += dz
   }
-
-  return { x: pusat.x, z: pusat.z, tinggi: pusat.tinggi }
+  const pusat = cariPermukaanJalan(lintasan, x, z, .35)
+  return pusat && { x: pusat.x, z: pusat.z, tinggi: pusat.tinggi }
 }

@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { BloomRingan, SkorShader } from './pascaproses.ts'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { buatLingkunganGarasi, UKURAN_GARASI, type LingkunganGarasi } from './garasiLingkungan.ts'
 import { buatPencahayaanGarasi, type PencahayaanGarasi } from './garasiPencahayaan.ts'
 import { KameraGarasi, type PresetKamera, type StatusKamera } from './garasiKamera.ts'
@@ -14,49 +13,6 @@ import type { SpekGarasi } from './jenis.ts'
  * Orkestrator garasi 3D: scene, composer bloom + color grade, loop render,
  * dan jembatan ke panel UI. Memakai renderer & kanvas yang sama dengan game.
  */
-
-const ShaderLulus = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    waktu: { value: 0 },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float waktu;
-    varying vec2 vUv;
-
-    float acak(vec2 p) {
-      p = fract(p * vec2(123.34, 456.21));
-      p += dot(p, p + 45.32);
-      return fract(p.x * p.y);
-    }
-
-    void main() {
-      vec3 warna = texture2D(tDiffuse, vUv).rgb;
-      float luma = dot(warna, vec3(0.2126, 0.7152, 0.0722));
-      warna = mix(vec3(luma), warna, 1.1);
-      warna = (warna - 0.5) * 1.04 + 0.5;
-
-      vec3 dingin = vec3(0.95, 0.98, 1.045);
-      vec3 hangat = vec3(1.035, 1.0, 0.962);
-      warna *= mix(dingin, hangat, smoothstep(0.24, 0.86, luma));
-
-      vec2 arah = (vUv - 0.5) * vec2(1.0, 0.92);
-      float v = smoothstep(0.4, 0.9, length(arah));
-      warna *= 1.0 - v * 0.3;
-
-      warna += (acak(vUv * 917.0 + waktu * 41.0) - 0.5) * 0.01;
-      gl_FragColor = vec4(max(warna, 0.0), 1.0);
-    }
-  `,
-}
 
 export interface OpsiGarasi3D {
   renderer: THREE.WebGLRenderer
@@ -77,7 +33,7 @@ export class Garasi3D {
   private kamera: KameraGarasi | null = null
   private mobil: ShowroomMobil | null = null
   private komposer: EffectComposer | null = null
-  private bloom: UnrealBloomPass | null = null
+  private bloom: BloomRingan | null = null
   private lulusWarna: ShaderPass | null = null
   private muatan: Promise<void> | null = null
   private _siap = false
@@ -148,10 +104,9 @@ export class Garasi3D {
 
     const komposer = new EffectComposer(this.renderer)
     komposer.addPass(new RenderPass(this.scene, this.kamera.kamera))
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), mobile ? 0.16 : 0.19, 0.42, 0.92)
+    this.bloom = new BloomRingan(new THREE.Vector2(1, 1), mobile ? 0.16 : 0.19, 0.42, 0.92)
     komposer.addPass(this.bloom)
-    komposer.addPass(new OutputPass())
-    this.lulusWarna = new ShaderPass(ShaderLulus)
+    this.lulusWarna = new ShaderPass(SkorShader)
     komposer.addPass(this.lulusWarna)
     this.komposer = komposer
     this.lebar = 0
@@ -234,7 +189,6 @@ export class Garasi3D {
     this.pencahayaan.perbarui(this.waktu)
     this.mobil.perbarui(langkah)
     this.kamera.perbarui(langkah)
-    if (this.lulusWarna) this.lulusWarna.uniforms.waktu.value = this.waktu
 
     const sedangTransisi = this.mobil.sedangTransisi
     if (this.transisiSebelumnya && !sedangTransisi) {

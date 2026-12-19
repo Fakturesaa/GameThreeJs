@@ -3,8 +3,39 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import decoderJs from 'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url'
 import decoderWasm from 'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url'
+import { bayanganKontak } from './permukaan.ts'
 
 let sumber: Promise<THREE.Group> | undefined
+const geometriJauh = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
+
+// Semua lawan berbagi buffer verteks asli. Hanya indeks segitiga versi jauh yang berbeda.
+async function buatLod(model: THREE.Group) {
+  const { MeshoptSimplifier } = await import('meshoptimizer/simplifier')
+  if (!MeshoptSimplifier.supported) return model
+  await MeshoptSimplifier.ready
+  const jauh = model.clone(true)
+  jauh.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh)) return
+    if (/^(interior_|leather|steering_|carpet|nuts|centre|brake|wipers)/i.test(obj.name)) {
+      obj.visible = false
+      return
+    }
+    const geo = obj.geometry
+    const posisi = geo.getAttribute('position')
+    if (!geo.index || geo.index.count < 900 || !(posisi.array instanceof Float32Array)) return
+    let ringkas = geometriJauh.get(geo)
+    if (!ringkas) {
+      const target = Math.floor(geo.index.count * .12 / 3) * 3
+      const [indeks] = MeshoptSimplifier.simplify(new Uint32Array(geo.index.array), posisi.array, 3, target, .012, ['Permissive'])
+      ringkas = new THREE.BufferGeometry()
+      for (const nama of Object.keys(geo.attributes)) ringkas.setAttribute(nama, geo.attributes[nama])
+      ringkas.setIndex(new THREE.BufferAttribute(indeks, 1))
+      geometriJauh.set(geo, ringkas)
+    }
+    obj.geometry = ringkas
+  })
+  return new THREE.LOD().addLevel(model, 0).addLevel(jauh, 13, .15)
+}
 
 async function muatModel(): Promise<THREE.Group> {
   const draco = new DRACOLoader().setDecoderPath({ js: decoderJs, wasm: decoderWasm }).setWorkerLimit(2)
@@ -28,7 +59,7 @@ export async function buatMobilLawan(warna: string): Promise<THREE.Group> {
       return bahan.get(asal)!
     }
     obj.material = Array.isArray(obj.material) ? obj.material.map(salin) : salin(obj.material)
-    obj.castShadow = true
+    obj.castShadow = /^(body|tire|glass|trim)/i.test(obj.name)
     obj.receiveShadow = true
   })
   function ganti(nama: string, material: THREE.Material): void {
@@ -61,6 +92,6 @@ export async function buatMobilLawan(warna: string): Promise<THREE.Group> {
   model.position.set(-pusat.x, -kotak.min.y, -pusat.z)
   const grup = new THREE.Group()
   grup.name = 'AI_Ferrari_458'
-  grup.add(model)
+  grup.add(await buatLod(model), bayanganKontak())
   return grup
 }

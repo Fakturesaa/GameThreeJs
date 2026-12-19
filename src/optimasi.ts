@@ -50,13 +50,15 @@ export class FPSMonitor {
     this.frame++
     const sekarang = performance.now()
     if (sekarang - this.waktuTerakhir >= 1000) {
-      this.elemen.textContent = `FPS: ${this.frame}`
+      this.elemen.textContent = Math.round(this.frame * 1000 / (sekarang - this.waktuTerakhir)) + ' FPS'
       this.frame = 0
       this.waktuTerakhir = sekarang
     }
   }
 
   setAktif(aktif: boolean): void {
+    this.waktuTerakhir = performance.now()
+    this.frame = 0
     this.aktif = aktif
     this.elemen.style.display = aktif ? '' : 'none'
   }
